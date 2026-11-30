@@ -157,7 +157,9 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
     uint8_t lifted_edge = 0u;
     if (c->settle_ticks == 0u && raw_in_stand != c->in_stand) {
         c->stand_cnt++;
-        uint8_t needed = raw_in_stand ? STAND_IN_DEBOUNCE_TICKS : STAND_OUT_DEBOUNCE_TICKS;
+        uint8_t needed = raw_in_stand
+            ? ((c->armed != 0u) ? STAND_IN_DEBOUNCE_TICKS : STAND_OUT_DEBOUNCE_TICKS)
+            : STAND_OUT_DEBOUNCE_TICKS;
         if (c->stand_cnt >= needed) {
             if (c->in_stand != 0u && raw_in_stand == 0u) {
                 lifted_edge = 1u;
@@ -182,9 +184,11 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
     }
     c->fault_mask &= (uint16_t)~FAULT_SETTLING;
 
-    /* 4. Open-tip check (PC0 > 4000) & 500 ms re-insertion debounce + probe arm */
+    /* 4. Open-tip check (PC0 > 4000) & 500 ms re-insertion debounce + safety disarm */
     if (tip_raw > OPEN_TIP_ADC) {
         c->fault_mask |= FAULT_OPEN_TIP;
+        c->armed = 0u;
+        c->boot_auto_standby_done = 1u;
         c->open_tip_recover_cnt = 0u;
         c->probe_pending = 1u;
         c->ema_initialized = 0u;
@@ -254,7 +258,7 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
         c->sleep_elapsed_ticks = 0u;
         c->auto_off_triggered = 0u;
     }
-    if (lifted_edge != 0u && c->sleep_en != 0u) {
+    if (lifted_edge != 0u && (c->sleep_en != 0u || c->armed == 0u)) {
         if (c->armed == 0u) {
             c->armed = 1u;
             c->probe_pending = 1u;

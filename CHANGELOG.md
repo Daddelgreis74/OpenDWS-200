@@ -2,6 +2,11 @@
 
 All notable releases of **OpenDWS-200** (Firmware + **OpenDWS-200 Studio**).
 
+## [v1.0.1] — Tip-Swap Safety Fix
+- **Safe Cartridge Swap Lockout (`FAULT_OPEN_TIP`):** Removing a soldering cartridge now immediately disarms the heater (`armed = 0`). Inserting a new tip keeps power strictly at `0 W` (`STANDBY`) instead of auto-heating in your fingers.
+- **Stand-Touch Confirmation:** Touching and lifting from the stand (`PB5`, `80 ms` tap) is required to re-arm heating, regardless of whether `Auto Stand` sleep is enabled.
+- **Clear On-Screen Prompt:** Main UI displays `"TOUCH STAND TO HEAT"` in amber whenever heating is held in standby out of the stand.
+
 ## [v1.0.0] — Final Combined Release
 - **Clean release filenames (without extra `.sha256` files):**
   - `OpenDWS-200-Firmware-v1.0.0.bin`

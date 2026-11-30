@@ -795,6 +795,8 @@ void ui_draw_dynamic(const sensor_snapshot_t *snap, const input_state_t *inp, co
     } else {
         if ((h->fault_mask & FAULT_SETTLING) != 0u) {
             gfx_draw_text(14u, 36u, "HANDLE SETTLING...  ", COL_AMBER, COL_CARD, 1u);
+        } else if (h->armed == 0u && h->in_stand == 0u) {
+            gfx_draw_text(14u, 36u, "TOUCH STAND TO HEAT ", COL_AMBER, COL_CARD, 1u);
         } else {
             gfx_draw_text(14u, 36u, "TIP TEMPERATURE     ", COL_MUTED, COL_CARD, 1u);
         }

@@ -147,15 +147,28 @@ int main(void) {
     assert(c.state == HEATER_HEATING);
     assert(c.active_target_c == 300u);
 
-    /* 5. Open-tip > 4000 cutoff and 500 ms recovery -> 455 us probe pulse */
+    /* 5. Open-tip > 4000 disarms heater; re-inserting tip stays 0 W until stand touch + lift */
     assert(heater_ctrl_step_10ms(&c, 4050u, 1u, 1u) == 0u);
     assert((c.fault_mask & FAULT_OPEN_TIP) != 0u);
+    assert(c.armed == 0u);
     assert(c.state == HEATER_FAULT);
-    for (uint32_t i = 0u; i < OPEN_TIP_RECOVER_TICKS; ++i) {
+    for (uint32_t i = 0u; i < OPEN_TIP_RECOVER_TICKS + 20u; ++i) {
+        assert(heater_ctrl_step_10ms(&c, 1500u, 1u, 1u) == 0u);
+    }
+    assert((c.fault_mask & FAULT_OPEN_TIP) == 0u);
+    assert(c.armed == 0u);
+    assert(c.state == HEATER_STANDBY);
+
+    /* Touching stand (PB5=0 for 80 ms) & lifting (PB5=1 for 80 ms) re-arms with 455 us probe pulse */
+    for (uint32_t i = 0u; i < STAND_OUT_DEBOUNCE_TICKS; ++i) {
+        assert(heater_ctrl_step_10ms(&c, 1500u, 1u, 0u) == 0u);
+    }
+    assert(c.in_stand == 1u && c.armed == 0u);
+    for (uint32_t i = 0u; i < STAND_OUT_DEBOUNCE_TICKS - 1u; ++i) {
         assert(heater_ctrl_step_10ms(&c, 1500u, 1u, 1u) == 0u);
     }
     duty = heater_ctrl_step_10ms(&c, 1500u, 1u, 1u);
-    assert((c.fault_mask & FAULT_OPEN_TIP) == 0u);
+    assert(c.armed == 1u && c.in_stand == 0u);
     assert(duty == PROBE_PULSE_TICKS);
 
     /* 6. Short-circuit 364 us overcurrent trip on F245 (> 10 A) */
