@@ -2,6 +2,7 @@
 
 #include "app_config.h"
 #include "fmt.h"
+#include "font_aa.h"
 #include "gfx.h"
 
 #define COL_BG          RGB565(11, 16, 27)
@@ -172,7 +173,7 @@ static void ui_begin_screen(uint8_t mode, const char *title, uint16_t title_col)
     /* Top header bar */
     gfx_fill_rect(0u, 0u, LCD_WIDTH, 25u, COL_CARD);
     gfx_draw_hline(0u, 25u, LCD_WIDTH, COL_BORDER);
-    gfx_draw_text(6u, 9u, title, title_col, COL_CARD, 1u);
+    gfx_draw_text(6u, 7u, title, title_col, COL_CARD, 1u);
 
     /* Bottom 5-button bar */
     gfx_draw_hline(0u, 213u, LCD_WIDTH, COL_BORDER);
@@ -191,7 +192,7 @@ void ui_draw_static(void) {
     /* Middle telemetry + sparkline card */
     gfx_fill_rect(6u, 127u, 308u, 82u, COL_CARD);
     gfx_draw_rect(6u, 127u, 308u, 82u, COL_BORDER);
-    gfx_draw_text(12u, 132u, "TEMP TRACE (0..480C)", COL_MUTED, COL_CARD, 1u);
+    gfx_draw_text(12u, 131u, "TEMP TRACE (0..480" FONT_DEG_CHAR "C)", COL_MUTED, COL_CARD, 1u);
     gfx_draw_rect(12u, 142u, 152u, 62u, COL_BORDER);
 }
 
@@ -216,11 +217,11 @@ static void ui_draw_graph_static(void) {
     gfx_draw_rect(6u, 67u, 308u, 142u, COL_BORDER);
 
     /* Graph legend */
-    gfx_draw_text(12u, 71u, "TEMP", COL_CYAN, COL_CARD, 1u);
-    gfx_draw_text(42u, 71u, "0..480C", COL_MUTED, COL_CARD, 1u);
-    gfx_draw_text(102u, 71u, "-- SET", COL_MUTED, COL_CARD, 1u);
-    gfx_draw_text(158u, 71u, "PWR", COL_AMBER, COL_CARD, 1u);
-    gfx_draw_text(182u, 71u, "0..100%", COL_MUTED, COL_CARD, 1u);
+    gfx_draw_text(12u, 70u, "TEMP", COL_CYAN, COL_CARD, 1u);
+    gfx_draw_text(42u, 70u, "0..480" FONT_DEG_CHAR "C", COL_MUTED, COL_CARD, 1u);
+    gfx_draw_text(102u, 70u, "-- SET", COL_MUTED, COL_CARD, 1u);
+    gfx_draw_text(158u, 70u, "PWR", COL_AMBER, COL_CARD, 1u);
+    gfx_draw_text(182u, 70u, "0..100%", COL_MUTED, COL_CARD, 1u);
 
     /* Left Y-axis labels (Temperature 0..480 C) */
     gfx_draw_text(10u, 83u, "480", COL_CYAN, COL_CARD, 1u);
@@ -252,7 +253,7 @@ static void ui_draw_notip_static(void) {
     gfx_fill_rect(43u, 76u, 6u, 6u, COL_AMBER);
 
     /* Title */
-    gfx_draw_text(80u, 55u, "NO TIP!", COL_RED, COL_RED_DARK, 3u);
+    gfx_draw_text(86u, 55u, "NO TIP!", COL_RED, COL_RED_DARK, 3u);
 
     /* Right graphical disconnected cartridge icon (handle + break gap + tip) */
     gfx_fill_rect(218u, 58u, 26u, 14u, COL_MUTED);
@@ -263,7 +264,7 @@ static void ui_draw_notip_static(void) {
     gfx_fill_rect(290u, 64u, 6u, 2u, COL_AMBER);
 
     /* German + English guidance */
-    gfx_draw_text(82u, 102u, "KEINE SPITZE!", COL_TEXT, COL_RED_DARK, 2u);
+    gfx_draw_text(88u, 102u, "KEINE SPITZE!", COL_TEXT, COL_RED_DARK, 2u);
     gfx_draw_text(76u, 132u, "INSERT CARTRIDGE INTO HANDLE", COL_AMBER, COL_RED_DARK, 1u);
     gfx_draw_hline(24u, 154u, 272u, COL_RED);
 }
@@ -287,7 +288,7 @@ static void ui_draw_badtip_static(void) {
     gfx_fill_rect(42u, 77u, 5u, 6u, COL_AMBER);
 
     /* Title */
-    gfx_draw_text(74u, 55u, "BAD TIP!", COL_RED, COL_RED_DARK, 3u);
+    gfx_draw_text(82u, 55u, "BAD TIP!", COL_RED, COL_RED_DARK, 3u);
 
     /* Right graphical defective soldering tip with red X */
     gfx_fill_rect(226u, 58u, 24u, 14u, COL_MUTED);
@@ -383,13 +384,13 @@ static void format_setpoint_str(const heater_status_t *h, char *line, size_t cap
             p = fmt_append_str(line, p, cap, "SLP:");
             fmt_uint_pad(num, sizeof(num), h->active_target_c, 3u, ' ');
             p = fmt_append_str(line, p, cap, num);
-            (void)fmt_append_str(line, p, cap, "C");
+            (void)fmt_append_str(line, p, cap, FONT_DEG_CHAR "C");
         }
     } else {
         p = fmt_append_str(line, p, cap, "SET:");
         fmt_uint_pad(num, sizeof(num), h->target_c, 3u, ' ');
         p = fmt_append_str(line, p, cap, num);
-        (void)fmt_append_str(line, p, cap, "C");
+        (void)fmt_append_str(line, p, cap, FONT_DEG_CHAR "C");
     }
 }
 
@@ -445,7 +446,7 @@ static void ui_draw_menu_dynamic(const input_state_t *inp, const ui_status_t *st
         size_t p = 0u;
         fmt_uint_pad(num, sizeof(num), (uint32_t)ui_display_temp_c(st), 3u, ' ');
         p = fmt_append_str(line, p, sizeof(line), num);
-        p = fmt_append_str(line, p, sizeof(line), "C ");
+        p = fmt_append_str(line, p, sizeof(line), FONT_DEG_CHAR "C ");
         (void)fmt_append_str(line, p, sizeof(line), st_label);
         gfx_draw_badge(62u, 4u, 112u, 18u, line, st_fg, st_bg, st_bd);
     }
@@ -456,7 +457,7 @@ static void ui_draw_menu_dynamic(const input_state_t *inp, const ui_status_t *st
     cp = fmt_append_str(line, cp, sizeof(line), "/");
     fmt_uint_pad(num, sizeof(num), MENU_ITEM_COUNT, 2u, '0');
     (void)fmt_append_str(line, cp, sizeof(line), num);
-    gfx_draw_text(184u, 9u, line, COL_MUTED, COL_CARD, 1u);
+    gfx_draw_text(184u, 7u, line, COL_MUTED, COL_CARD, 1u);
 
     gfx_draw_badge(
         246u, 4u, 68u, 18u,
@@ -498,13 +499,13 @@ static void ui_draw_menu_dynamic(const input_state_t *inp, const ui_status_t *st
         }
 
         gfx_draw_rect(12u, row_y, 296u, 24u, bd);
-        gfx_fill_rect(13u, (uint16_t)(row_y + 1u), 294u, 7u, bg);
-        gfx_fill_rect(13u, (uint16_t)(row_y + 8u), 7u, 7u, bg);
-        draw_padded_16(20u, (uint16_t)(row_y + 8u), menu_item_label((menu_item_t)idx, h->is_f245), fg_lbl, bg);
-        gfx_fill_rect(116u, (uint16_t)(row_y + 8u), 70u, 7u, bg);
-        draw_padded_18_right(186u, (uint16_t)(row_y + 8u), disp_val, fg_val, bg);
-        gfx_fill_rect(294u, (uint16_t)(row_y + 8u), 13u, 7u, bg);
-        gfx_fill_rect(13u, (uint16_t)(row_y + 15u), 294u, 8u, bg);
+        gfx_fill_rect(13u, (uint16_t)(row_y + 1u), 294u, 6u, bg);
+        gfx_fill_rect(13u, (uint16_t)(row_y + 7u), 7u, 10u, bg);
+        draw_padded_16(20u, (uint16_t)(row_y + 7u), menu_item_label((menu_item_t)idx, h->is_f245), fg_lbl, bg);
+        gfx_fill_rect(116u, (uint16_t)(row_y + 7u), 70u, 10u, bg);
+        draw_padded_18_right(186u, (uint16_t)(row_y + 7u), disp_val, fg_val, bg);
+        gfx_fill_rect(294u, (uint16_t)(row_y + 7u), 13u, 10u, bg);
+        gfx_fill_rect(13u, (uint16_t)(row_y + 17u), 294u, 6u, bg);
     }
 
     /* Bottom 5-button navigation hints */
@@ -545,14 +546,13 @@ static void ui_draw_graph_dynamic(
 
     /* Compact live telemetry left: temperature + setpoint/mode */
     if ((h->fault_mask & FAULT_OPEN_TIP) != 0u) {
-        gfx_draw_text(14u, 35u, "OPEN!  ", COL_RED, COL_CARD, 2u);
+        gfx_draw_text(14u, 33u, "OPEN!  ", COL_RED, COL_CARD, 2u);
     } else {
         fmt_uint_pad(line, sizeof(line), (uint32_t)ui_display_temp_c(st), 3u, ' ');
         uint16_t temp_col = pick_temp_color(h, st_fg);
-        gfx_draw_text(14u, 35u, line, temp_col, COL_CARD, 2u);
-        gfx_fill_rect(50u, 35u, 48u, 14u, COL_CARD);
-        gfx_draw_rect(52u, 35u, 4u, 4u, temp_col);
-        gfx_draw_text(58u, 36u, "C", temp_col, COL_CARD, 1u);
+        gfx_draw_text(14u, 33u, line, temp_col, COL_CARD, 2u);
+        gfx_fill_rect(47u, 33u, 50u, 16u, COL_CARD);
+        gfx_draw_text(49u, 35u, FONT_DEG_CHAR "C", temp_col, COL_CARD, 1u);
     }
 
     format_setpoint_str(h, line, sizeof(line));
@@ -566,7 +566,7 @@ static void ui_draw_graph_dynamic(
         sp_len = fmt_append_str(line, sp_len, sizeof(line), h->is_f245 ? " (F245 PID)" : " (F210 CAP)");
     }
     (void)sp_len;
-    gfx_draw_text(14u, 52u, line, (h->state == HEATER_SLEEP) ? COL_CYAN : COL_MUTED, COL_CARD, 1u);
+    gfx_draw_text(14u, 51u, line, (h->state == HEATER_SLEEP) ? COL_CYAN : COL_MUTED, COL_CARD, 1u);
 
     /* Compact live telemetry right: power % / ticks + current / rail voltage */
     size_t p = 0u;
@@ -577,7 +577,7 @@ static void ui_draw_graph_dynamic(
     fmt_uint_pad(num, sizeof(num), h->duty_ticks, 2u, ' ');
     p = fmt_append_str(line, p, sizeof(line), num);
     (void)fmt_append_str(line, p, sizeof(line), "t)  ");
-    gfx_draw_text(198u, 35u, line, COL_AMBER, COL_CARD, 1u);
+    gfx_draw_text(198u, 34u, line, COL_AMBER, COL_CARD, 1u);
 
     p = 0u;
     p = fmt_append_str(line, p, sizeof(line), "CUR:");
@@ -585,13 +585,13 @@ static void ui_draw_graph_dynamic(
     p = fmt_append_str(line, p, sizeof(line), "A ");
     p = append_fixed_1(line, p, sizeof(line), (int32_t)((h->rail_mv + 50u) / 100u), 2u);
     (void)fmt_append_str(line, p, sizeof(line), "V");
-    gfx_draw_text(198u, 49u, line, COL_TEXT, COL_CARD, 1u);
+    gfx_draw_text(198u, 48u, line, COL_TEXT, COL_CARD, 1u);
 
     /* Save toast in graph card header */
     if (st->save_toast_active != 0u) {
-        gfx_draw_text(270u, 71u, "SAVED!", COL_EMERALD, COL_CARD, 1u);
+        gfx_draw_text(270u, 70u, "SAVED!", COL_EMERALD, COL_CARD, 1u);
     } else {
-        gfx_draw_text(270u, 71u, "      ", COL_CARD, COL_CARD, 1u);
+        gfx_draw_text(270u, 70u, "      ", COL_CARD, COL_CARD, 1u);
     }
 
     /* Large Dual Graph (Temperature 0..480 C + Power 0..100 % + dashed Setpoint) */
@@ -660,11 +660,11 @@ static void ui_draw_badtip_dynamic(
     } else if ((h->fault_mask & FAULT_OVERLOAD) != 0u) {
         cause = "TIP OVERLOAD!  ";
     } else if ((h->fault_mask & FAULT_OVERTEMP) != 0u) {
-        cause = "OVERHEAT >480C!";
+        cause = "OVERHEAT >480" FONT_DEG_CHAR "C";
     } else if ((h->fault_mask & FAULT_RUNAWAY) != 0u) {
         cause = "HEATER RUNAWAY!";
     }
-    gfx_draw_text(70u, 102u, cause, COL_TEXT, COL_RED_DARK, 2u);
+    gfx_draw_text(77u, 102u, cause, COL_TEXT, COL_RED_DARK, 2u);
 
     size_t p = 0u;
     p = fmt_append_str(line, p, sizeof(line), "TEMP:");
@@ -692,14 +692,14 @@ static void ui_draw_standby_dynamic(
     char num[16];
 
     /* Top corner status tags + centered 9-char title */
-    gfx_draw_text(18u, 18u, h->is_f245 ? "F245" : "F210", COL_MUTED, COL_CARD, 1u);
+    gfx_draw_text(18u, 17u, h->is_f245 ? "F245" : "F210", COL_MUTED, COL_CARD, 1u);
     if (st->power_off_pending != 0u) {
-        gfx_draw_text(79u, 20u, "POWER OFF", COL_RED, COL_CARD, 3u);
+        gfx_draw_text(88u, 18u, "POWER OFF", COL_RED, COL_CARD, 3u);
     } else {
-        gfx_draw_text(79u, 20u, " STANDBY ", COL_CYAN, COL_CARD, 3u);
+        gfx_draw_text(88u, 18u, " STANDBY ", COL_CYAN, COL_CARD, 3u);
     }
     gfx_draw_text(
-        254u, 18u,
+        254u, 17u,
         st->usb_connected ? "USB:ON " : "USB:-- ",
         st->usb_connected ? COL_EMERALD : COL_MUTED,
         COL_CARD, 1u
@@ -708,9 +708,8 @@ static void ui_draw_standby_dynamic(
     /* Centerpiece live temperature (watch warm-up to 100 C) */
     fmt_uint_pad(line, sizeof(line), (uint32_t)ui_display_temp_c(st), 3u, ' ');
     uint16_t temp_col = (h->state == HEATER_SLEEP) ? COL_CYAN : COL_TEXT;
-    gfx_draw_text(114u, 58u, line, temp_col, COL_CARD, 4u);
-    gfx_draw_rect(190u, 58u, 5u, 5u, temp_col);
-    gfx_draw_text(198u, 60u, "C", temp_col, COL_CARD, 2u);
+    gfx_draw_text(106u, 55u, line, temp_col, COL_CARD, 4u);
+    gfx_draw_text(182u, 58u, FONT_DEG_CHAR "C", temp_col, COL_CARD, 3u);
 
     /* Centered preheat progress bar (198 px inside 60..260 border) */
     uint16_t pct = (h->duty_pct > 100u) ? 100u : (uint16_t)h->duty_pct;
@@ -873,41 +872,43 @@ void ui_draw_dynamic(const sensor_snapshot_t *snap, const input_state_t *inp, co
 
     /* Hero Left: Subtitle & Big Temperature */
     if ((h->fault_mask & FAULT_OPEN_TIP) != 0u) {
-        gfx_draw_text(14u, 36u, "NO CARTRIDGE / OPEN!", COL_RED, COL_CARD, 1u);
-        gfx_draw_text(14u, 48u, "OPEN!", COL_RED, COL_CARD, 4u);
-        gfx_fill_rect(136u, 48u, 30u, 28u, COL_CARD);
+        gfx_draw_text(14u, 35u, "NO CARTRIDGE / OPEN!", COL_RED, COL_CARD, 1u);
+        gfx_draw_text(14u, 47u, "OPEN!", COL_RED, COL_CARD, 4u);
+        gfx_fill_rect(134u, 47u, 36u, 34u, COL_CARD);
     } else {
         if ((h->fault_mask & FAULT_SETTLING) != 0u) {
-            gfx_draw_text(14u, 36u, "HANDLE SETTLING...  ", COL_AMBER, COL_CARD, 1u);
+            gfx_draw_text(14u, 35u, "HANDLE SETTLING...  ", COL_AMBER, COL_CARD, 1u);
         } else if (h->armed == 0u && h->in_stand == 0u) {
-            gfx_draw_text(14u, 36u, "TOUCH STAND TO HEAT ", COL_AMBER, COL_CARD, 1u);
+            gfx_draw_text(14u, 35u, "TOUCH STAND TO HEAT ", COL_AMBER, COL_CARD, 1u);
         } else {
-            gfx_draw_text(14u, 36u, "TIP TEMPERATURE     ", COL_MUTED, COL_CARD, 1u);
+            gfx_draw_text(14u, 35u, "TIP TEMPERATURE     ", COL_MUTED, COL_CARD, 1u);
         }
         fmt_uint_pad(line, sizeof(line), (uint32_t)ui_display_temp_c(st), 3u, ' ');
         uint16_t temp_col = pick_temp_color(h, st_fg);
-        gfx_draw_text(14u, 48u, line, temp_col, COL_CARD, 4u);
-        gfx_fill_rect(86u, 48u, 80u, 28u, COL_CARD);
-        gfx_draw_rect(90u, 48u, 5u, 5u, temp_col);
-        gfx_draw_text(98u, 50u, "C", temp_col, COL_CARD, 2u);
+        gfx_draw_text(14u, 47u, line, temp_col, COL_CARD, 4u);
+        gfx_fill_rect(86u, 47u, 4u, 34u, COL_CARD);
+        gfx_fill_rect(90u, 47u, 32u, 3u, COL_CARD);
+        gfx_fill_rect(90u, 72u, 32u, 9u, COL_CARD);
+        gfx_fill_rect(122u, 47u, 48u, 34u, COL_CARD);
+        gfx_draw_text(90u, 50u, FONT_DEG_CHAR "C", temp_col, COL_CARD, 3u);
     }
 
     /* Setpoint line */
     format_setpoint_str(h, line, sizeof(line));
-    gfx_draw_text(14u, 84u, line, (h->state == HEATER_SLEEP) ? COL_CYAN : COL_TEXT, COL_CARD, 2u);
+    gfx_draw_text(14u, 85u, line, (h->state == HEATER_SLEEP) ? COL_CYAN : COL_TEXT, COL_CARD, 2u);
 
     size_t p = 0u;
     if (h->state == HEATER_SLEEP) {
         p = fmt_append_str(line, p, sizeof(line), "(SET:");
         fmt_uint_pad(num, sizeof(num), h->target_c, 3u, ' ');
         p = fmt_append_str(line, p, sizeof(line), num);
-        p = fmt_append_str(line, p, sizeof(line), "C)");
+        p = fmt_append_str(line, p, sizeof(line), FONT_DEG_CHAR "C)");
     } else if (h->armed == 0u) {
         p = fmt_append_str(line, p, sizeof(line), "(STANDBY) ");
     } else {
         p = fmt_append_str(line, p, sizeof(line), h->is_f245 ? "(F245 PID)" : "(F210 CAP)");
     }
-    gfx_draw_text(114u, 88u, line, COL_MUTED, COL_CARD, 1u);
+    gfx_draw_text(116u, 89u, line, COL_MUTED, COL_CARD, 1u);
 
     /* Calibration & raw TC info */
     p = 0u;
@@ -921,7 +922,7 @@ void ui_draw_dynamic(const sensor_snapshot_t *snap, const input_state_t *inp, co
     fmt_int_pad(num, sizeof(num), st->cal_offset_c, 3u, ' ', 1u);
     p = fmt_append_str(line, p, sizeof(line), num);
     (void)fmt_append_str(line, p, sizeof(line), "C");
-    gfx_draw_text(14u, 108u, line, COL_MUTED, COL_CARD, 1u);
+    gfx_draw_text(14u, 107u, line, COL_MUTED, COL_CARD, 1u);
 
     /* Hero Right: Duty bar + Rail + Current + Stand */
     p = 0u;
@@ -932,7 +933,7 @@ void ui_draw_dynamic(const sensor_snapshot_t *snap, const input_state_t *inp, co
     fmt_uint_pad(num, sizeof(num), h->duty_ticks, 2u, ' ');
     p = fmt_append_str(line, p, sizeof(line), num);
     (void)fmt_append_str(line, p, sizeof(line), "t)  ");
-    gfx_draw_text(204u, 36u, line, COL_TEXT, COL_CARD, 1u);
+    gfx_draw_text(204u, 35u, line, COL_TEXT, COL_CARD, 1u);
 
     uint16_t bar_w = (uint16_t)(((uint32_t)h->duty_pct * 100u) / 100u);
     if (bar_w > 100u) bar_w = 100u;
@@ -948,19 +949,19 @@ void ui_draw_dynamic(const sensor_snapshot_t *snap, const input_state_t *inp, co
     p = fmt_append_str(line, p, sizeof(line), "RAIL:");
     p = append_fixed_1(line, p, sizeof(line), (int32_t)((h->rail_mv + 50u) / 100u), 2u);
     p = fmt_append_str(line, p, sizeof(line), "V      ");
-    gfx_draw_text(204u, 65u, line, rail_col, COL_CARD, 1u);
+    gfx_draw_text(204u, 64u, line, rail_col, COL_CARD, 1u);
 
     p = 0u;
     p = fmt_append_str(line, p, sizeof(line), "CUR :");
     p = append_ma_as_amps(line, p, sizeof(line), h->cur_ma, 1u);
     p = fmt_append_str(line, p, sizeof(line), "A    ");
-    gfx_draw_text(204u, 79u, line, COL_TEXT, COL_CARD, 1u);
+    gfx_draw_text(204u, 78u, line, COL_TEXT, COL_CARD, 1u);
 
     p = 0u;
     p = fmt_append_str(line, p, sizeof(line), "PEAK:");
     p = append_ma_as_amps(line, p, sizeof(line), h->cur_peak_ma, 0u);
     p = fmt_append_str(line, p, sizeof(line), "A    ");
-    gfx_draw_text(204u, 93u, line, COL_MUTED, COL_CARD, 1u);
+    gfx_draw_text(204u, 92u, line, COL_MUTED, COL_CARD, 1u);
 
     p = 0u;
     p = fmt_append_str(line, p, sizeof(line), "STND:");
@@ -969,7 +970,7 @@ void ui_draw_dynamic(const sensor_snapshot_t *snap, const input_state_t *inp, co
     } else {
         p = fmt_append_str(line, p, sizeof(line), h->sleep_en ? "OUT(AUTO)" : "OUT(MAN) ");
     }
-    gfx_draw_text(204u, 107u, line, h->in_stand ? COL_CYAN : COL_MUTED, COL_CARD, 1u);
+    gfx_draw_text(204u, 106u, line, h->in_stand ? COL_CYAN : COL_MUTED, COL_CARD, 1u);
 
     /* Middle Card: Sparkline (150x60) */
     gfx_draw_sparkline(

@@ -51,6 +51,7 @@ SRCS := \
 	src/menu.c \
 	src/display.c \
 	src/font.c \
+	src/font_aa.c \
 	src/gfx.c \
 	src/ui.c \
 	src/protocol.c \
@@ -115,9 +116,9 @@ $(BUILD)/tests/test_settings: tests/test_settings.c src/settings.c src/settings.
 	@mkdir -p $(dir $@)
 	$(CLANG) $(HOST_FLAGS) $< src/settings.c -o $@
 
-$(BUILD)/tests/test_ui: tests/test_ui.c tools/host_display.h src/display.c src/font.c src/gfx.c src/fmt.c src/ui.c src/menu.c src/heater.c src/sensors.c src/settings.c src/board.c
+$(BUILD)/tests/test_ui: tests/test_ui.c tools/host_display.h src/display.c src/font.c src/font_aa.c src/gfx.c src/fmt.c src/ui.c src/menu.c src/heater.c src/sensors.c src/settings.c src/board.c
 	@mkdir -p $(dir $@)
-	$(CLANG) $(HOST_FLAGS) $< src/display.c src/font.c src/gfx.c src/fmt.c src/ui.c src/menu.c src/heater.c src/sensors.c src/settings.c src/board.c -o $@
+	$(CLANG) $(HOST_FLAGS) $< src/display.c src/font.c src/font_aa.c src/gfx.c src/fmt.c src/ui.c src/menu.c src/heater.c src/sensors.c src/settings.c src/board.c -o $@
 
 test: $(HOST_TESTS)
 	$(BUILD)/tests/test_sensors
@@ -128,9 +129,9 @@ test: $(HOST_TESTS)
 	$(BUILD)/tests/test_settings
 	$(BUILD)/tests/test_ui
 
-preview: tools/screen_preview.c tools/host_display.h src/display.c src/font.c src/gfx.c src/fmt.c src/ui.c src/menu.c src/heater.c src/sensors.c src/settings.c src/board.c
+preview: tools/screen_preview.c tools/host_display.h src/display.c src/font.c src/font_aa.c src/gfx.c src/fmt.c src/ui.c src/menu.c src/heater.c src/sensors.c src/settings.c src/board.c
 	@mkdir -p $(BUILD)/preview
-	$(CLANG) -std=c11 -O1 -Wall -Wextra -Werror -DOPENDWS_HOST_TEST=1 -Isrc -DSCREEN_PREVIEW_DIR='"$(BUILD)/preview"' $< src/display.c src/font.c src/gfx.c src/fmt.c src/ui.c src/menu.c src/heater.c src/sensors.c src/settings.c src/board.c -o $(BUILD)/preview/run
+	$(CLANG) -std=c11 -O1 -Wall -Wextra -Werror -DOPENDWS_HOST_TEST=1 -Isrc -DSCREEN_PREVIEW_DIR='"$(BUILD)/preview"' $< src/display.c src/font.c src/font_aa.c src/gfx.c src/fmt.c src/ui.c src/menu.c src/heater.c src/sensors.c src/settings.c src/board.c -o $(BUILD)/preview/run
 	$(BUILD)/preview/run
 
 screenshots: preview tools/ppm_to_png.py

@@ -2,10 +2,20 @@
 
 #include "app_config.h"
 #include "display.h"
-#include "font.h"
+#include "font_aa.h"
 
 /* Small shared blit tile buffer (2.5 KB in BSS, safe within 32 KB SRAM) */
 static uint16_t g_tile_buf[1280];
+
+static uint16_t rgb565_blend4(uint16_t fg, uint16_t bg, uint8_t a) {
+    if (a == 0u) return bg;
+    if (a >= 15u) return fg;
+    uint32_t inv = 15u - (uint32_t)a;
+    uint32_t r = ((((uint32_t)(fg >> 11) & 0x1Fu) * a) + (((uint32_t)(bg >> 11) & 0x1Fu) * inv) + 7u) / 15u;
+    uint32_t g = ((((uint32_t)(fg >> 5) & 0x3Fu) * a) + (((uint32_t)(bg >> 5) & 0x3Fu) * inv) + 7u) / 15u;
+    uint32_t b = (((uint32_t)(fg & 0x1Fu) * a) + ((uint32_t)(bg & 0x1Fu) * inv) + 7u) / 15u;
+    return (uint16_t)((r << 11) | (g << 5) | b);
+}
 
 void gfx_fill_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color) {
     display_fill_rect(x, y, w, h, color);
@@ -28,24 +38,19 @@ void gfx_draw_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t colo
 }
 
 void gfx_draw_char(uint16_t x, uint16_t y, char ch, uint16_t fg, uint16_t bg, uint8_t scale) {
-    if (scale == 0u) scale = 1u;
-    if (scale > 5u) scale = 5u;
+    uint8_t gw = 0u;
+    uint8_t gh = 0u;
+    const uint8_t *glyph = font_aa_glyph(scale, ch, &gw, &gh);
+    if (glyph == NULL || gw == 0u || gh == 0u ||
+        (uint32_t)gw * (uint32_t)gh > (uint32_t)(sizeof(g_tile_buf) / sizeof(g_tile_buf[0]))) {
+        return;
+    }
 
-    uint16_t gw = (uint16_t)(FONT5X7_ADVANCE * scale);
-    uint16_t gh = (uint16_t)(FONT5X7_HEIGHT * scale);
-    const uint8_t *glyph = font5x7_glyph(ch);
-
-    for (uint16_t py = 0u; py < gh; ++py) {
-        uint16_t sy = (uint16_t)(py / scale);
-        uint32_t row_off = (uint32_t)py * gw;
-        for (uint16_t px = 0u; px < gw; ++px) {
-            uint16_t sx = (uint16_t)(px / scale);
-            uint16_t col = bg;
-            if (sx < FONT5X7_WIDTH && ((glyph[sx] >> sy) & 1u) != 0u) {
-                col = fg;
-            }
-            g_tile_buf[row_off + px] = col;
-        }
+    uint32_t total = (uint32_t)gw * (uint32_t)gh;
+    for (uint32_t idx = 0u; idx < total; ++idx) {
+        uint8_t packed = glyph[idx >> 1];
+        uint8_t alpha = ((idx & 1u) == 0u) ? (uint8_t)(packed >> 4) : (uint8_t)(packed & 0x0Fu);
+        g_tile_buf[idx] = rgb565_blend4(fg, bg, alpha);
     }
     display_blit_rgb565(x, y, gw, gh, g_tile_buf);
 }
@@ -53,9 +58,9 @@ void gfx_draw_char(uint16_t x, uint16_t y, char ch, uint16_t fg, uint16_t bg, ui
 void gfx_draw_text(uint16_t x, uint16_t y, const char *str, uint16_t fg, uint16_t bg, uint8_t scale) {
     if (str == NULL) return;
     if (scale == 0u) scale = 1u;
-    if (scale > 5u) scale = 5u;
+    if (scale > 4u) scale = 4u;
 
-    uint16_t step = (uint16_t)(FONT5X7_ADVANCE * scale);
+    uint16_t step = font_aa_advance(scale);
     uint16_t cur_x = x;
     while (*str != '\0') {
         if ((uint32_t)cur_x + step > LCD_WIDTH) {
@@ -84,9 +89,11 @@ void gfx_draw_badge(
     if (label != NULL) {
         while (label[len] != '\0') len++;
     }
-    uint16_t text_w = (uint16_t)(len * FONT5X7_ADVANCE);
+    uint16_t adv = font_aa_advance(1u);
+    uint16_t fh = font_aa_height(1u);
+    uint16_t text_w = (uint16_t)(len * adv);
     uint16_t tx_rel = (w > text_w) ? (uint16_t)((w - text_w) / 2u) : 2u;
-    uint16_t ty_rel = (h > FONT5X7_HEIGHT) ? (uint16_t)((h - FONT5X7_HEIGHT) / 2u) : 1u;
+    uint16_t ty_rel = (h > fh) ? (uint16_t)((h - fh) / 2u) : 1u;
 
     uint16_t strip_rows = (uint16_t)(sizeof(g_tile_buf) / (sizeof(uint16_t) * w));
     if (strip_rows == 0u) return;
@@ -107,21 +114,27 @@ void gfx_draw_badge(
 
         if (label != NULL && h > 2u && w > 2u) {
             for (uint16_t i = 0u; i < len; ++i) {
-                uint16_t cx0 = (uint16_t)(tx_rel + i * FONT5X7_ADVANCE);
+                uint16_t cx0 = (uint16_t)(tx_rel + i * adv);
                 if ((uint16_t)(cx0 + 1u) >= w) break;
-                const uint8_t *glyph = font5x7_glyph(label[i]);
-                for (uint16_t sy = 0u; sy < FONT5X7_HEIGHT; ++sy) {
+                uint8_t gw = 0u;
+                uint8_t gh = 0u;
+                const uint8_t *glyph = font_aa_glyph(1u, label[i], &gw, &gh);
+                if (glyph == NULL) continue;
+                for (uint16_t sy = 0u; sy < gh; ++sy) {
                     uint16_t gy = (uint16_t)(ty_rel + sy);
                     if (gy < row0 || gy >= (uint16_t)(row0 + chunk_h) ||
                         gy == 0u || gy >= (uint16_t)(h - 1u)) {
                         continue;
                     }
                     uint32_t row_off = (uint32_t)(gy - row0) * w;
-                    for (uint16_t sx = 0u; sx < FONT5X7_WIDTH; ++sx) {
+                    for (uint16_t sx = 0u; sx < gw; ++sx) {
                         uint16_t gx = (uint16_t)(cx0 + sx);
                         if (gx == 0u || gx >= (uint16_t)(w - 1u)) continue;
-                        if (((glyph[sx] >> sy) & 1u) != 0u) {
-                            g_tile_buf[row_off + gx] = fg;
+                        uint32_t idx = (uint32_t)sy * gw + sx;
+                        uint8_t packed = glyph[idx >> 1];
+                        uint8_t alpha = ((idx & 1u) == 0u) ? (uint8_t)(packed >> 4) : (uint8_t)(packed & 0x0Fu);
+                        if (alpha > 0u) {
+                            g_tile_buf[row_off + gx] = rgb565_blend4(fg, bg, alpha);
                         }
                     }
                 }
