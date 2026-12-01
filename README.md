@@ -21,9 +21,9 @@ Alternative **open-source bare-metal firmware** and **PC Studio companion app** 
 | :---: | :---: |
 | ![Temperature and Power Graph](docs/screenshots/05_graph_temp_power.png) | ![Settings Menu](docs/screenshots/04_settings_menu.png) |
 
-| Graphical `NO TIP!` Warning + Alarm | |
+| Graphical `NO TIP!` Warning + Alarm | Graphical `BAD TIP!` Warning (Short / Fault) |
 | :---: | :---: |
-| ![NO TIP Warning Screen](docs/screenshots/03_fault_protection.png) | |
+| ![NO TIP Warning Screen](docs/screenshots/03_fault_protection.png) | ![BAD TIP Warning Screen](docs/screenshots/06_bad_tip_fault.png) |
 
 ---
 
