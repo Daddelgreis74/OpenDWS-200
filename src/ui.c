@@ -21,7 +21,9 @@
 #define COL_RED_DARK    RGB565(69, 20, 26)
 #define COL_SPARK_BG    RGB565(13, 20, 33)
 
-static uint8_t g_rendered_screen_mode = 0u; /* 0 = MAIN, 1 = MENU, 2 = GRAPH */
+static uint8_t g_rendered_screen_mode = 0u; /* 0 = MAIN, 1 = MENU, 2 = GRAPH, 3 = NO TIP, 4 = STANDBY, 5 = BAD TIP */
+
+#define FAULT_BAD_TIP_MASK (FAULT_OVERCURRENT | FAULT_OVERLOAD | FAULT_OVERTEMP | FAULT_RUNAWAY)
 
 static int32_t abs_i32(int32_t v) {
     return (v < 0) ? -v : v;
@@ -263,6 +265,41 @@ static void ui_draw_notip_static(void) {
     /* German + English guidance */
     gfx_draw_text(82u, 102u, "KEINE SPITZE!", COL_TEXT, COL_RED_DARK, 2u);
     gfx_draw_text(76u, 132u, "INSERT CARTRIDGE INTO HANDLE", COL_AMBER, COL_RED_DARK, 1u);
+    gfx_draw_hline(24u, 154u, 272u, COL_RED);
+}
+
+static void ui_draw_badtip_static(void) {
+    ui_begin_screen(5u, "OpenDWS-200", COL_TEXT);
+
+    /* High-contrast graphical Bad-Tip warning card */
+    gfx_fill_rect(10u, 32u, 300u, 174u, COL_RED_DARK);
+    gfx_draw_rect(10u, 32u, 300u, 174u, COL_RED);
+    gfx_draw_rect(11u, 33u, 298u, 172u, COL_RED);
+
+    /* Left graphical lightning bolt box */
+    gfx_fill_rect(24u, 44u, 44u, 44u, COL_AMBER_DARK);
+    gfx_draw_rect(24u, 44u, 44u, 44u, COL_RED);
+    gfx_fill_rect(47u, 48u, 8u, 6u, COL_AMBER);
+    gfx_fill_rect(44u, 54u, 8u, 6u, COL_AMBER);
+    gfx_fill_rect(41u, 60u, 14u, 5u, COL_AMBER);
+    gfx_fill_rect(47u, 65u, 8u, 6u, COL_AMBER);
+    gfx_fill_rect(44u, 71u, 8u, 6u, COL_AMBER);
+    gfx_fill_rect(42u, 77u, 5u, 6u, COL_AMBER);
+
+    /* Title */
+    gfx_draw_text(74u, 55u, "BAD TIP!", COL_RED, COL_RED_DARK, 3u);
+
+    /* Right graphical defective soldering tip with red X */
+    gfx_fill_rect(226u, 58u, 24u, 14u, COL_MUTED);
+    gfx_fill_rect(250u, 60u, 5u, 10u, COL_TEXT);
+    gfx_fill_rect(255u, 62u, 28u, 6u, COL_AMBER);
+    gfx_fill_rect(283u, 64u, 8u, 2u, COL_AMBER);
+    for (uint16_t d = 0u; d <= 26u; d += 2u) {
+        gfx_fill_rect((uint16_t)(256u + d), (uint16_t)(51u + d), 4u, 4u, COL_RED);
+        gfx_fill_rect((uint16_t)(256u + d), (uint16_t)(77u - d), 4u, 4u, COL_RED);
+    }
+
+    gfx_draw_text(49u, 132u, "REPLACE TIP  -  PRESS CH/CLR TO RESET", COL_AMBER, COL_RED_DARK, 1u);
     gfx_draw_hline(24u, 154u, 272u, COL_RED);
 }
 
@@ -607,6 +644,45 @@ static void ui_draw_notip_dynamic(
     draw_bottom_buttons(inp, btn_lbl, 0u, COL_TEXT, COL_CARD, COL_BORDER);
 }
 
+static void ui_draw_badtip_dynamic(
+    const input_state_t *inp,
+    const ui_status_t *st
+) {
+    const heater_status_t *h = &st->hst;
+    char line[64];
+    char num[16];
+
+    draw_main_header_badges(st, heater_fault_name(h->fault_mask), COL_RED, COL_RED_DARK, COL_RED);
+
+    const char *cause = "TIP FAULT!     ";
+    if ((h->fault_mask & FAULT_OVERCURRENT) != 0u) {
+        cause = "SHORT CIRCUIT! ";
+    } else if ((h->fault_mask & FAULT_OVERLOAD) != 0u) {
+        cause = "TIP OVERLOAD!  ";
+    } else if ((h->fault_mask & FAULT_OVERTEMP) != 0u) {
+        cause = "OVERHEAT >480C!";
+    } else if ((h->fault_mask & FAULT_RUNAWAY) != 0u) {
+        cause = "HEATER RUNAWAY!";
+    }
+    gfx_draw_text(70u, 102u, cause, COL_TEXT, COL_RED_DARK, 2u);
+
+    size_t p = 0u;
+    p = fmt_append_str(line, p, sizeof(line), "TEMP:");
+    fmt_uint_pad(num, sizeof(num), (uint32_t)ui_display_temp_c(st), 3u, ' ');
+    p = fmt_append_str(line, p, sizeof(line), num);
+    p = fmt_append_str(line, p, sizeof(line), "C  PEAK:");
+    p = append_ma_as_amps(line, p, sizeof(line), h->cur_peak_ma, 0u);
+    p = fmt_append_str(line, p, sizeof(line), "A  RAIL:");
+    p = append_fixed_1(line, p, sizeof(line), (int32_t)((h->rail_mv + 50u) / 100u), 2u);
+    (void)fmt_append_str(line, p, sizeof(line), "V");
+    gfx_draw_text(58u, 166u, line, COL_TEXT, COL_RED_DARK, 1u);
+
+    gfx_draw_text(43u, 182u, "HEATING LOCKED (0W) | REPLACE CARTRIDGE", COL_AMBER, COL_RED_DARK, 1u);
+
+    const char *const btn_lbl[5] = { "CLR", "-5C", "GRAPH", "+5C", "MENU" };
+    draw_bottom_buttons(inp, btn_lbl, 0u, COL_TEXT, COL_CARD, COL_BORDER);
+}
+
 static void ui_draw_standby_dynamic(
     const input_state_t *inp,
     const ui_status_t *st
@@ -736,6 +812,8 @@ void ui_draw_dynamic(const sensor_snapshot_t *snap, const input_state_t *inp, co
         want_mode = 1u;
     } else if ((st->hst.fault_mask & FAULT_OPEN_TIP) != 0u) {
         want_mode = 3u;
+    } else if ((st->hst.fault_mask & FAULT_BAD_TIP_MASK) != 0u) {
+        want_mode = 5u;
     } else if (st->graph_mode != 0u) {
         want_mode = 2u;
     } else if (st->settings.standby_screen_en != 0u &&
@@ -755,6 +833,8 @@ void ui_draw_dynamic(const sensor_snapshot_t *snap, const input_state_t *inp, co
             ui_draw_notip_static();
         } else if (want_mode == 4u) {
             ui_draw_standby_static();
+        } else if (want_mode == 5u) {
+            ui_draw_badtip_static();
         } else {
             ui_draw_static();
         }
@@ -774,6 +854,10 @@ void ui_draw_dynamic(const sensor_snapshot_t *snap, const input_state_t *inp, co
     }
     if (want_mode == 4u) {
         ui_draw_standby_dynamic(inp, st);
+        return;
+    }
+    if (want_mode == 5u) {
+        ui_draw_badtip_dynamic(inp, st);
         return;
     }
 

@@ -2,6 +2,10 @@
 
 All notable releases of **OpenDWS-200** (Firmware + **OpenDWS-200 Studio**).
 
+## [v1.0.2] — Graphical Bad-Tip Warning (Station + PC Studio)
+- **Station TFT (`BAD TIP!` Full-Screen Alert):** Added a dedicated high-contrast red fault screen (`FAULT_OVERCURRENT`, `FAULT_OVERLOAD`, `FAULT_OVERTEMP`, `FAULT_RUNAWAY`) with a lightning bolt icon, crossed-out soldering tip graphic, specific fault cause (`SHORT CIRCUIT!`, `TIP OVERLOAD!`, `OVERHEAT >480C!`, `HEATER RUNAWAY!`), peak current, and reset guidance.
+- **PC Studio Graphical Fault Banner:** Added an alert banner with dedicated SVG icons (crossed-out defective tip with lightning bolt, disconnected tip, and power warning) plus a direct `CLEAR FAULT` button.
+
 ## [v1.0.1] — Tip-Swap Safety Fix
 - **Safe Cartridge Swap Lockout (`FAULT_OPEN_TIP`):** Removing a soldering cartridge now immediately disarms the heater (`armed = 0`). Inserting a new tip keeps power strictly at `0 W` (`STANDBY`) instead of auto-heating in your fingers.
 - **Stand-Touch Confirmation:** Touching and lifting from the stand (`PB5`, `80 ms` tap) is required to re-arm heating, regardless of whether `Auto Stand` sleep is enabled.

@@ -258,5 +258,20 @@ int main(void) {
     snprintf(path, sizeof(path), "%s/05_graph_temp_power.ppm", SCREEN_PREVIEW_DIR);
     if (host_display_write_ppm(path) != 0) return 1;
 
+    /* Screen 6: Graphical Bad-Tip Fault Screen (Short Circuit / Overcurrent) */
+    display_init();
+    ui_st.graph_mode = 0u;
+    ui_st.hst.state = HEATER_FAULT;
+    ui_st.hst.armed = 0u;
+    ui_st.hst.fault_mask = FAULT_OVERCURRENT;
+    ui_st.hst.cur_ma = 0;
+    ui_st.hst.cur_peak_ma = 11200;
+    ui_st.hst.duty_ticks = 0u;
+    ui_st.hst.duty_pct = 0u;
+    ui_draw_static();
+    ui_draw_dynamic(&st.snap, &inp, &ui_st);
+    snprintf(path, sizeof(path), "%s/06_bad_tip_fault.ppm", SCREEN_PREVIEW_DIR);
+    if (host_display_write_ppm(path) != 0) return 1;
+
     return 0;
 }

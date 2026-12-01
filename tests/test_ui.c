@@ -81,6 +81,18 @@ int main(void) {
     assert(non_black == (uint32_t)LCD_WIDTH * (uint32_t)LCD_HEIGHT);
     assert(red_badge_pixels > 400u);
 
+    /* Verify graphical BAD TIP! icon + crossed-out cartridge pixels (y=44..88) */
+    uint32_t icon_red_amber = 0u;
+    for (uint16_t y = 44u; y < 88u; ++y) {
+        for (uint16_t x = 24u; x < 298u; ++x) {
+            uint16_t px = host_display_pixel(x, y);
+            uint8_t r = (uint8_t)((px >> 11) & 0x1Fu);
+            uint8_t b = (uint8_t)(px & 0x1Fu);
+            if (r > b + 6u) icon_red_amber++;
+        }
+    }
+    assert(icon_red_amber > 1500u);
+
     /* Verify interactive Settings Menu screen transition & rendering */
     st.hst.state = HEATER_HEATING;
     st.hst.armed = 1u;

@@ -632,3 +632,39 @@ html, body {
 .port-item:hover {
   background: #1b2840;
 }
+
+/* Graphical Fault Banner */
+.fault-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--danger-dark);
+  border: 1px solid var(--danger);
+  border-radius: 10px;
+}
+
+.fault-banner-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fault-banner-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.fault-banner-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: #fecaca;
+}
+
+.fault-banner-desc {
+  font-size: 11px;
+  color: var(--amber);
+}

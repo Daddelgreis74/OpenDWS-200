@@ -95,6 +95,11 @@
     badgeHandle: document.getElementById('badgeHandle'),
     badgeState: document.getElementById('badgeState'),
     badgeFault: document.getElementById('badgeFault'),
+    faultBanner: document.getElementById('faultBanner'),
+    faultBannerIcon: document.getElementById('faultBannerIcon'),
+    faultBannerTitle: document.getElementById('faultBannerTitle'),
+    faultBannerDesc: document.getElementById('faultBannerDesc'),
+    btnBannerClearFault: document.getElementById('btnBannerClearFault'),
     chkAutoConnect: document.getElementById('chkAutoConnect'),
     btnConnect: document.getElementById('btnConnect'),
 
@@ -183,6 +188,75 @@
     el.consoleLog.scrollTop = el.consoleLog.scrollHeight;
   }
 
+  const SVG_FAULT_BAD_TIP =
+    '<svg viewBox="0 0 32 32" width="32" height="32" fill="none">' +
+    '<rect x="2" y="13" width="9" height="6" rx="1.5" fill="#7a8ca5"/>' +
+    '<rect x="11" y="14" width="12" height="4" fill="#f59e0b"/>' +
+    '<polygon points="23,14 29,16 23,18" fill="#f59e0b"/>' +
+    '<path d="M13 6L23 26M23 6L13 26" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round"/>' +
+    '<path d="M8 2L5 9H9L6 14" stroke="#facc15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '</svg>';
+
+  const SVG_FAULT_OPEN_TIP =
+    '<svg viewBox="0 0 32 32" width="32" height="32" fill="none">' +
+    '<rect x="2" y="12" width="10" height="8" rx="1.5" fill="#7a8ca5"/>' +
+    '<path d="M15 9V23M18 9V23" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>' +
+    '<rect x="21" y="14" width="7" height="4" fill="#f59e0b"/>' +
+    '<polygon points="28,14 31,16 28,18" fill="#f59e0b"/>' +
+    '</svg>';
+
+  const SVG_FAULT_POWER =
+    '<svg viewBox="0 0 32 32" width="32" height="32" fill="none">' +
+    '<path d="M16 4L30 27H2L16 4Z" fill="#402908" stroke="#ef4444" stroke-width="2"/>' +
+    '<path d="M17 11L13 18H17L15 24" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '</svg>';
+
+  function updateFaultBanner(stat) {
+    if (!el.faultBanner) return;
+    const fn = stat && stat.faultName ? stat.faultName : 'NONE';
+    if (fn === 'NONE' || fn === 'SETTLING') {
+      el.faultBanner.classList.add('hidden');
+      return;
+    }
+
+    const peakA = (stat.curPkMa / 1000).toFixed(2);
+    const railV = (stat.railMv / 1000).toFixed(1);
+    let icon = SVG_FAULT_BAD_TIP;
+    let title = `SPITZEN-FEHLER (${fn})`;
+    let desc = 'Heizung gesperrt (0 W) — Lötspitze prüfen/tauschen, dann CLEAR FAULT drücken.';
+    let showClear = true;
+
+    if (fn === 'OVERCUR') {
+      title = 'DEFEKTE SPITZE / KURZSCHLUSS (OVERCUR)';
+      desc = `364-µs-Überstrom erkannt (Peak: ${peakA} A). Bitte Lötspitze tauschen, danach CLEAR FAULT.`;
+    } else if (fn === 'OVERLOAD') {
+      title = 'SPITZEN-ÜBERLAST (OVERLOAD)';
+      desc = `Anhaltender Überstrom > 5 A (Peak: ${peakA} A). Bitte Lötspitze prüfen/tauschen.`;
+    } else if (fn === 'OVERTEMP') {
+      title = 'ÜBERTEMPERATUR > 480 °C (OVERTEMP)';
+      desc = `Gemessene Temperatur ${stat.tipC.toFixed(0)} °C — Thermoelement/Spitze prüfen.`;
+    } else if (fn === 'RUNAWAY') {
+      title = 'HEIZUNG / SENSOR-FEHLER (RUNAWAY)';
+      desc = 'Kein Temperaturanstieg trotz Heizleistung — Lötspitze oder Griffkontakt prüfen.';
+    } else if (fn === 'OPEN_TIP') {
+      icon = SVG_FAULT_OPEN_TIP;
+      title = 'KEINE SPITZE EINGESETZT (OPEN_TIP)';
+      desc = 'Heizung gesperrt (0 W) — bitte Lötspitze in den Griff einsetzen.';
+      showClear = false;
+    } else if (fn === 'NO_24V' || fn === 'OVERVOLT') {
+      icon = SVG_FAULT_POWER;
+      title = fn === 'NO_24V' ? '24-V-VERSORGUNG FEHLT (NO_24V)' : 'ÜBERSPANNUNG > 30 V (OVERVOLT)';
+      desc = `Gemessene Rail-Spannung: ${railV} V — Netzteil prüfen (erforderlich: 15–30 V).`;
+      showClear = false;
+    }
+
+    el.faultBannerIcon.innerHTML = icon;
+    el.faultBannerTitle.textContent = title;
+    el.faultBannerDesc.textContent = desc;
+    el.btnBannerClearFault.classList.toggle('hidden', !showClear);
+    el.faultBanner.classList.remove('hidden');
+  }
+
   function applyStateBadgeStyle(stName, hasFault) {
     el.badgeState.className = 'badge';
     if (hasFault || stName === 'FAULT') {
@@ -221,6 +295,7 @@
     } else {
       el.badgeFault.classList.add('hidden');
     }
+    updateFaultBanner(stat);
 
     if (stat.faultName === 'OPEN_TIP') {
       resetTempDisplayFilter();
@@ -492,6 +567,7 @@
 
     state.stationHasPresets = false;
     resetTempDisplayFilter();
+    if (el.faultBanner) el.faultBanner.classList.add('hidden');
     el.kpiTemp.textContent = '--- °C';
     if (el.calHandleBadge) {
       el.calHandleBadge.textContent = '---';
@@ -792,6 +868,9 @@
   el.btnHeatOn.addEventListener('click', () => sendCommand('HEAT ON'));
   el.btnHeatOff.addEventListener('click', () => sendCommand('HEAT OFF'));
   el.btnClearFault.addEventListener('click', () => sendCommand('CLEAR'));
+  if (el.btnBannerClearFault) {
+    el.btnBannerClearFault.addEventListener('click', () => sendCommand('CLEAR'));
+  }
   el.btnSleepOn.addEventListener('click', () => sendCommand('SLEEP ON'));
   el.btnSleepOff.addEventListener('click', () => sendCommand('SLEEP OFF'));
   el.btnSetSleepTemp.addEventListener('click', () => sendCommand(`SLEEP ${el.inputSleepTemp.value}`));
