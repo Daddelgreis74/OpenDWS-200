@@ -138,7 +138,10 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
             c->is_f245 = pb6_raw;
             c->pb6_debounce_cnt = 0u;
             c->settle_ticks = HANDLE_SETTLE_TICKS;
-            c->fault_mask |= FAULT_SETTLING;
+            c->fault_mask = (uint16_t)((c->fault_mask & (uint16_t)~(FAULT_OVERCURRENT | FAULT_OVERLOAD | FAULT_OVERTEMP | FAULT_RUNAWAY)) | FAULT_SETTLING);
+            c->armed = 0u;
+            c->overload_cnt = 0u;
+            c->cur_peak_ma = 0;
             c->ema_initialized = 0u;
             c->probe_pending = 1u;
             c->duty_ticks = 0u;
@@ -186,10 +189,12 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
 
     /* 4. Open-tip check (PC0 > 4000) & 500 ms re-insertion debounce + safety disarm */
     if (tip_raw > OPEN_TIP_ADC) {
-        c->fault_mask |= FAULT_OPEN_TIP;
+        c->fault_mask = (uint16_t)((c->fault_mask & (uint16_t)~(FAULT_OVERCURRENT | FAULT_OVERLOAD | FAULT_OVERTEMP | FAULT_RUNAWAY)) | FAULT_OPEN_TIP);
         c->armed = 0u;
         c->boot_auto_standby_done = 1u;
         c->open_tip_recover_cnt = 0u;
+        c->overload_cnt = 0u;
+        c->cur_peak_ma = 0;
         c->probe_pending = 1u;
         c->ema_initialized = 0u;
         c->tip_deci_c = (int32_t)TEMP_HARD_CUTOFF_C * 10;

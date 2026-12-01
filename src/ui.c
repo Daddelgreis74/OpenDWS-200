@@ -300,7 +300,7 @@ static void ui_draw_badtip_static(void) {
         gfx_fill_rect((uint16_t)(256u + d), (uint16_t)(77u - d), 4u, 4u, COL_RED);
     }
 
-    gfx_draw_text(49u, 132u, "REPLACE TIP  -  PRESS CH/CLR TO RESET", COL_AMBER, COL_RED_DARK, 1u);
+    gfx_draw_text(49u, 132u, "REPLACE TIP TO RESET  |  OR PRESS CLR", COL_AMBER, COL_RED_DARK, 1u);
     gfx_draw_hline(24u, 154u, 272u, COL_RED);
 }
 

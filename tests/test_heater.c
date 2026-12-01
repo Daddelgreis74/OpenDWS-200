@@ -323,6 +323,47 @@ int main(void) {
     heater_ctrl_get_status(&ao, 0u, &ao_st);
     assert(ao_st.cal_dc[0] == -150 && ao_st.cal_dc[1] == 120 && ao_st.cal_dc[2] == 200);
 
+    /* 15. Replacing a defective tip clears tip-specific faults into safe STANDBY (rail faults preserved) */
+    heater_ctrl_t swap;
+    heater_ctrl_init(&swap, 0u, 1u, 300u, 100u, 1u, NULL, NULL, NULL);
+    heater_ctrl_update_rail(&swap, 1780u);
+    for (uint32_t i = 0u; i <= HANDLE_SETTLE_TICKS; ++i) {
+        (void)heater_ctrl_step_10ms(&swap, 200u, 0u, 1u);
+    }
+    assert(heater_ctrl_check_pulse_current(&swap, 3500u) == 1);
+    assert(swap.state == HEATER_FAULT && (swap.fault_mask & FAULT_OVERCURRENT) != 0u && swap.armed == 0u);
+
+    /* Pull out defective tip (tip_raw > OPEN_TIP_ADC): clears overcurrent, sets OPEN_TIP */
+    assert(heater_ctrl_step_10ms(&swap, 4050u, 0u, 1u) == 0u);
+    assert((swap.fault_mask & FAULT_OVERCURRENT) == 0u);
+    assert((swap.fault_mask & FAULT_OPEN_TIP) != 0u);
+
+    /* Insert good tip out of stand: recovers into safe 0 W STANDBY */
+    for (uint32_t i = 0u; i < OPEN_TIP_RECOVER_TICKS + 10u; ++i) {
+        assert(heater_ctrl_step_10ms(&swap, 200u, 0u, 1u) == 0u);
+    }
+    assert(swap.fault_mask == FAULT_NONE);
+    assert(swap.state == HEATER_STANDBY);
+    assert(swap.armed == 0u);
+
+    /* Touch stand & lift: re-arms with 455 us probe pulse */
+    for (uint32_t i = 0u; i < STAND_OUT_DEBOUNCE_TICKS; ++i) {
+        assert(heater_ctrl_step_10ms(&swap, 200u, 0u, 0u) == 0u);
+    }
+    assert(swap.in_stand == 1u && swap.armed == 0u);
+    for (uint32_t i = 0u; i < STAND_OUT_DEBOUNCE_TICKS - 1u; ++i) {
+        assert(heater_ctrl_step_10ms(&swap, 200u, 0u, 1u) == 0u);
+    }
+    assert(heater_ctrl_step_10ms(&swap, 200u, 0u, 1u) == PROBE_PULSE_TICKS);
+    assert(swap.armed == 1u && swap.state == HEATER_PROBE);
+
+    /* Rail faults (UNDERVOLT) must remain latched across tip removal */
+    heater_ctrl_update_rail(&swap, 180u);
+    assert((swap.fault_mask & FAULT_UNDERVOLT) != 0u);
+    assert(heater_ctrl_step_10ms(&swap, 4050u, 0u, 1u) == 0u);
+    assert((swap.fault_mask & FAULT_UNDERVOLT) != 0u);
+    assert((swap.fault_mask & FAULT_OPEN_TIP) != 0u);
+
     printf("test_heater: PASS\n");
     return 0;
 }
