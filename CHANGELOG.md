@@ -2,6 +2,11 @@
 
 All notable releases of **OpenDWS-200** (Firmware + **OpenDWS-200 Studio**).
 
+## [v1.1.0] — Anti-Aliased Sans-Serif UI & Automatic Bad-Tip Recovery
+- **4bpp Anti-Aliased Sans-Serif Display Fonts:** Replaced the blocky 5×7 bitmap font with 4 dedicated 4-bit anti-aliased Sans-Serif sizes (`6×10` UI/badges, `11×16` setpoint/subtitles, `16×22` titles & `°C`, `24×34` hero temperature) with a real `°C` degree symbol, rendered through the existing RGB565 tile buffer with zero extra SRAM.
+- **Automatic Bad-Tip Fault Recovery on Tip Replacement:** Pulling out a defective cartridge (`FAULT_OPEN_TIP`) or swapping handles now automatically clears latched tip-specific faults (`OVERCUR`, `OVERLOAD`, `OVERTEMP`, `RUNAWAY`) while preserving rail faults (`NO_24V` / `OVERVOLT`). Inserting a good tip returns cleanly to safe `0 W` `STANDBY` (requiring stand touch + lift to re-arm) without rebooting the station.
+- **Updated UI Previews:** Refreshed all 6 station screenshots (`docs/screenshots/*.png`).
+
 ## [v1.0.2] — Graphical Bad-Tip Warning (Station + PC Studio)
 - **Station TFT (`BAD TIP!` Full-Screen Alert):** Added a dedicated high-contrast red fault screen (`FAULT_OVERCURRENT`, `FAULT_OVERLOAD`, `FAULT_OVERTEMP`, `FAULT_RUNAWAY`) with a lightning bolt icon, crossed-out soldering tip graphic, specific fault cause (`SHORT CIRCUIT!`, `TIP OVERLOAD!`, `OVERHEAT >480C!`, `HEATER RUNAWAY!`), peak current, and reset guidance.
 - **PC Studio Graphical Fault Banner:** Added an alert banner with dedicated SVG icons (crossed-out defective tip with lightning bolt, disconnected tip, and power warning) plus a direct `CLEAR FAULT` button.
