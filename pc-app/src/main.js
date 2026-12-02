@@ -42,6 +42,7 @@ function createWindow() {
     height: 860,
     minWidth: 980,
     minHeight: 700,
+    show: false,
     backgroundColor: '#0b101b',
     title: 'OpenDWS-200 Studio',
     icon: path.join(__dirname, 'assets', 'icon.png'),
@@ -54,6 +55,10 @@ function createWindow() {
     },
   });
 
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.maximize();
+    mainWindow.show();
+  });
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
   mainWindow.on('closed', () => {
     clearPendingSerialCallback();
