@@ -1,12 +1,18 @@
-const { app, BrowserWindow, dialog, ipcMain, session, shell } = require('electron');
-const { execFile } = require('node:child_process');
+const { app, BrowserWindow, dialog, ipcMain, net, session, shell } = require('electron');
+const { execFile, spawn } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const {
+  MIN_FW_BYTES,
+  MAX_FW_BYTES,
+  compareSemver,
+  isValidFirmwareBuffer,
+  isValidPeBuffer,
+  pickReleaseInfo,
+} = require('./updater_helpers');
 
 const REPO_API_RELEASES = 'https://api.github.com/repos/Daddelgreis74/OpenDWS-200/releases?per_page=20';
-const MIN_FW_BYTES = 4096;
-const MAX_FW_BYTES = 245760;
 
 let mainWindow = null;
 let pendingSerialCallback = null;
@@ -69,6 +75,70 @@ function buildGithubHeaders(token, accept) {
   return headers;
 }
 
+async function httpFetch(url, options = {}) {
+  if (net && typeof net.fetch === 'function') {
+    return net.fetch(url, options);
+  }
+  return fetch(url, options);
+}
+
+async function downloadGithubAssetBuffer(asset, token) {
+  const trimmedToken = String(token || '').trim();
+  if (!trimmedToken && asset && asset.browserDownloadUrl) {
+    const resp = await httpFetch(asset.browserDownloadUrl, {
+      headers: {
+        Accept: '*/*',
+        'User-Agent': `OpenDWS-200-Studio/${app.getVersion()}`,
+      },
+    });
+    if (!resp.ok) {
+      throw new Error(`Download fehlgeschlagen (HTTP ${resp.status}).`);
+    }
+    return Buffer.from(await resp.arrayBuffer());
+  }
+
+  if (!asset || !asset.url) {
+    throw new Error('Ungültige Asset-URL.');
+  }
+
+  const resp = await httpFetch(asset.url, {
+    headers: buildGithubHeaders(trimmedToken, 'application/octet-stream'),
+    redirect: 'manual',
+  });
+
+  if (resp.status >= 300 && resp.status < 400) {
+    const loc = resp.headers.get('location');
+    if (!loc) {
+      throw new Error(`Download-Redirect ohne Ziel (HTTP ${resp.status}).`);
+    }
+    const cdnResp = await httpFetch(loc, {
+      headers: {
+        Accept: '*/*',
+        'User-Agent': `OpenDWS-200-Studio/${app.getVersion()}`,
+      },
+    });
+    if (!cdnResp.ok) {
+      throw new Error(`CDN-Download fehlgeschlagen (HTTP ${cdnResp.status}).`);
+    }
+    return Buffer.from(await cdnResp.arrayBuffer());
+  }
+
+  if (!resp.ok) {
+    throw new Error(`Download fehlgeschlagen (HTTP ${resp.status}).`);
+  }
+  return Buffer.from(await resp.arrayBuffer());
+}
+
+async function writeFileFlushed(destPath, buf) {
+  const fh = await fs.promises.open(destPath, 'w');
+  try {
+    await fh.writeFile(buf);
+    await fh.sync();
+  } finally {
+    await fh.close();
+  }
+}
+
 function detectBootloaderVolume() {
   return new Promise((resolve) => {
     if (process.platform !== 'win32') {
@@ -76,8 +146,8 @@ function detectBootloaderVolume() {
       return;
     }
     const ps = [
-      "Get-Volume | Where-Object { $_.FileSystemLabel -eq 'BOOTLOADER' }",
-      '| Select-Object DriveLetter, FileSystemLabel, Size, SizeRemaining',
+      'Get-CimInstance Win32_LogicalDisk -Filter "DriveType=2"',
+      '| Select-Object DeviceID, VolumeName, Size, FreeSpace',
       '| ConvertTo-Json -Compress',
     ].join(' ');
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 6000 }, (err, stdout) => {
@@ -92,12 +162,16 @@ function detectBootloaderVolume() {
       }
       try {
         const parsed = JSON.parse(raw);
-        const vol = Array.isArray(parsed) ? parsed[0] : parsed;
-        if (!vol || !vol.DriveLetter) {
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        const valid = list.filter((d) => d && d.DeviceID);
+        const vol =
+          valid.find((d) => /^(BOOTLOADER|DWS[-_]?200|FNIRSI|AT32)/i.test(String(d.VolumeName || '').trim())) ||
+          valid.find((d) => Number(d.Size || 0) > 0 && Number(d.Size || 0) <= 16 * 1024 * 1024);
+        if (!vol || !vol.DeviceID) {
           resolve({ found: false });
           return;
         }
-        const driveLetter = String(vol.DriveLetter).toUpperCase().slice(0, 1);
+        const driveLetter = String(vol.DeviceID).replace(':', '').toUpperCase().slice(0, 1);
         const rootPath = `${driveLetter}:\\`;
         if (!fs.existsSync(rootPath)) {
           resolve({ found: false });
@@ -107,9 +181,9 @@ function detectBootloaderVolume() {
           found: true,
           driveLetter,
           rootPath,
-          label: String(vol.FileSystemLabel || 'BOOTLOADER'),
+          label: String(vol.VolumeName || 'BOOTLOADER').trim() || 'BOOTLOADER',
           sizeBytes: Number(vol.Size || 0),
-          freeBytes: Number(vol.SizeRemaining || 0),
+          freeBytes: Number(vol.FreeSpace || 0),
         });
       } catch (parseErr) {
         resolve({ found: false, reason: parseErr.message });
@@ -119,7 +193,7 @@ function detectBootloaderVolume() {
 }
 
 function assertValidFirmwareBuffer(buf) {
-  if (!Buffer.isBuffer(buf) || buf.length < MIN_FW_BYTES || buf.length > MAX_FW_BYTES) {
+  if (!isValidFirmwareBuffer(buf)) {
     throw new Error(`Ungültige Firmware-Größe (${buf ? buf.length : 0} Bytes, erwartet ${MIN_FW_BYTES}..${MAX_FW_BYTES}).`);
   }
 }
@@ -207,6 +281,11 @@ app.whenReady().then(() => {
     return { canceled: false, path: res.filePath };
   });
 
+  ipcMain.handle('app:get-info', () => ({
+    version: app.getVersion(),
+    isPortable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE || process.env.PORTABLE_EXECUTABLE_DIR),
+  }));
+
   ipcMain.handle('fw:detect-bootloader', async () => detectBootloaderVolume());
 
   ipcMain.handle('fw:pick-local-bin', async () => {
@@ -236,83 +315,47 @@ app.whenReady().then(() => {
     assertValidFirmwareBuffer(buf);
     const rootPath = assertBootloaderRoot(driveLetter);
     const destPath = path.join(rootPath, path.basename(String(sourcePath)));
-    await fs.promises.writeFile(destPath, buf);
+    await writeFileFlushed(destPath, buf);
     const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
     return { ok: true, destPath, bytesWritten: buf.length, sha256 };
   });
 
   ipcMain.handle('fw:check-github', async (_event, { token }) => {
-    const resp = await fetch(REPO_API_RELEASES, {
+    const resp = await httpFetch(REPO_API_RELEASES, {
       headers: buildGithubHeaders(token, 'application/vnd.github+json'),
     });
     if (!resp.ok) {
       if (resp.status === 404 || resp.status === 401 || resp.status === 403) {
-        throw new Error(`GitHub API HTTP ${resp.status} — für private Repositories bitte ein GitHub Token eintragen.`);
+        throw new Error(`GitHub API HTTP ${resp.status} — ggf. Rate-Limit erreicht oder Token nötig.`);
       }
       throw new Error(`GitHub API HTTP ${resp.status}`);
     }
     const releases = await resp.json();
-    if (!Array.isArray(releases)) {
-      throw new Error('Unerwartete Antwort der GitHub API.');
-    }
-    for (const rel of releases) {
-      if (!rel || rel.draft) continue;
-      const assets = Array.isArray(rel.assets) ? rel.assets : [];
-      const binAsset =
-        assets.find((a) => /^OpenDWS-200-Firmware.*\.bin$/i.test(a.name)) ||
-        assets.find((a) => /^APP_DWS_200_.*\.bin$/i.test(a.name)) ||
-        assets.find((a) => /\.bin$/i.test(a.name));
-      if (!binAsset) continue;
-      const shaAsset = assets.find((a) => a.name === `${binAsset.name}.sha256`) || null;
-      return {
-        ok: true,
-        tag: rel.tag_name,
-        name: rel.name || rel.tag_name,
-        publishedAt: rel.published_at || '',
-        htmlUrl: rel.html_url || '',
-        binAsset: {
-          name: binAsset.name,
-          size: binAsset.size,
-          url: binAsset.url,
-          browserDownloadUrl: binAsset.browser_download_url,
-        },
-        shaAsset: shaAsset
-          ? {
-              name: shaAsset.name,
-              url: shaAsset.url,
-              browserDownloadUrl: shaAsset.browser_download_url,
-            }
-          : null,
-      };
-    }
-    throw new Error('Kein Firmware-Release mit .bin Asset gefunden.');
+    const info = pickReleaseInfo(releases);
+    const currentAppVersion = app.getVersion();
+    const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_FILE || process.env.PORTABLE_EXECUTABLE_DIR);
+    return {
+      ok: true,
+      ...info,
+      currentAppVersion,
+      isPortable,
+      appUpdateAvailable: compareSemver(info.tag, currentAppVersion) > 0,
+    };
   });
 
   ipcMain.handle('fw:download-and-flash', async (_event, { binAsset, shaAsset, driveLetter, token }) => {
-    if (!binAsset || !binAsset.url || !binAsset.name) {
+    if (!binAsset || !binAsset.name) {
       throw new Error('Ungültige Release-Asset-Daten.');
     }
     const rootPath = assertBootloaderRoot(driveLetter);
-
-    const binResp = await fetch(binAsset.url, {
-      headers: buildGithubHeaders(token, 'application/octet-stream'),
-    });
-    if (!binResp.ok) {
-      throw new Error(`Download fehlgeschlagen (HTTP ${binResp.status}).`);
-    }
-    const buf = Buffer.from(await binResp.arrayBuffer());
+    const buf = await downloadGithubAssetBuffer(binAsset, token);
     assertValidFirmwareBuffer(buf);
     const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
 
     let verified = false;
-    if (shaAsset && shaAsset.url) {
-      const shaResp = await fetch(shaAsset.url, {
-        headers: buildGithubHeaders(token, 'application/octet-stream'),
-      });
-      if (!shaResp.ok) {
-        throw new Error(`SHA-256-Prüfdatei konnte nicht geladen werden (HTTP ${shaResp.status}).`);
-      }
-      const shaText = await shaResp.text();
+    if (shaAsset && (shaAsset.url || shaAsset.browserDownloadUrl)) {
+      const shaBuf = await downloadGithubAssetBuffer(shaAsset, token);
+      const shaText = shaBuf.toString('utf8');
       const match = /([0-9a-fA-F]{64})/.exec(shaText);
       if (match && match[1].toLowerCase() !== sha256.toLowerCase()) {
         throw new Error(`SHA-256 stimmt nicht überein! Erwartet ${match[1]}, erhalten ${sha256}`);
@@ -324,7 +367,7 @@ app.whenReady().then(() => {
 
     const safeName = path.basename(String(binAsset.name));
     const destPath = path.join(rootPath, safeName);
-    await fs.promises.writeFile(destPath, buf);
+    await writeFileFlushed(destPath, buf);
     return {
       ok: true,
       destPath,
@@ -332,6 +375,60 @@ app.whenReady().then(() => {
       sha256,
       verified,
     };
+  });
+
+  ipcMain.handle('fw:download-bin', async (_event, { binAsset, token }) => {
+    if (!binAsset || !binAsset.name) {
+      throw new Error('Ungültige Release-Asset-Daten.');
+    }
+    const buf = await downloadGithubAssetBuffer(binAsset, token);
+    assertValidFirmwareBuffer(buf);
+    const safeName = path.basename(String(binAsset.name));
+    const res = await dialog.showSaveDialog(mainWindow, {
+      title: 'Firmware-Binary (.bin) speichern',
+      defaultPath: safeName,
+      filters: [{ name: 'Firmware Binary', extensions: ['bin'] }],
+    });
+    if (res.canceled || !res.filePath) {
+      return { canceled: true };
+    }
+    await fs.promises.writeFile(res.filePath, buf);
+    const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+    return { canceled: false, path: res.filePath, bytesWritten: buf.length, sha256 };
+  });
+
+  ipcMain.handle('app:download-and-install', async (_event, { asset, isPortable, token }) => {
+    if (!asset || !asset.name) {
+      throw new Error('Kein passendes App-Update-Asset im Release gefunden.');
+    }
+    const buf = await downloadGithubAssetBuffer(asset, token);
+    if (!isValidPeBuffer(buf)) {
+      throw new Error('Heruntergeladene Update-Datei ist keine gültige Windows-.exe.');
+    }
+    const safeName = path.basename(String(asset.name));
+    let targetDir = isPortable && process.env.PORTABLE_EXECUTABLE_DIR
+      ? process.env.PORTABLE_EXECUTABLE_DIR
+      : app.getPath('temp');
+    let destPath = path.join(targetDir, safeName);
+    try {
+      await fs.promises.writeFile(destPath, buf);
+    } catch {
+      targetDir = app.getPath('downloads');
+      destPath = path.join(targetDir, safeName);
+      await fs.promises.writeFile(destPath, buf);
+    }
+
+    const child = spawn(destPath, [], {
+      detached: true,
+      stdio: 'ignore',
+    });
+    child.unref();
+
+    setTimeout(() => {
+      app.quit();
+    }, 700);
+
+    return { ok: true, destPath, bytesWritten: buf.length };
   });
 
   ipcMain.handle('app:open-external', async (_event, rawUrl) => {

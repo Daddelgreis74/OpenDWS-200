@@ -54,6 +54,7 @@
     bootloader: { found: false, driveLetter: '' },
     githubRelease: null,
     localBin: null,
+    appInfo: { version: '---', isPortable: false },
   };
 
   const tempFilter = {
@@ -91,6 +92,7 @@
   const el = {
     connDot: document.getElementById('connDot'),
     mcuLabel: document.getElementById('mcuLabel'),
+    badgeApp: document.getElementById('badgeApp'),
     badgeFw: document.getElementById('badgeFw'),
     badgeHandle: document.getElementById('badgeHandle'),
     badgeState: document.getElementById('badgeState'),
@@ -165,6 +167,9 @@
     btnCheckGithub: document.getElementById('btnCheckGithub'),
     githubReleaseInfo: document.getElementById('githubReleaseInfo'),
     btnDownloadFlash: document.getElementById('btnDownloadFlash'),
+    btnDownloadBin: document.getElementById('btnDownloadBin'),
+    appUpdateInfo: document.getElementById('appUpdateInfo'),
+    btnUpdateApp: document.getElementById('btnUpdateApp'),
     linkGithubRelease: document.getElementById('linkGithubRelease'),
     localBinInfo: document.getElementById('localBinInfo'),
     btnPickLocalBin: document.getElementById('btnPickLocalBin'),
@@ -911,14 +916,25 @@
   el.btnReboot.addEventListener('click', () => sendCommand('REBOOT'));
 
   /* Bottom Drawer Tabs */
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+  function openTab(tabName) {
+    document.querySelectorAll('.tab-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tab === tabName);
     });
+    document.querySelectorAll('.tab-panel').forEach((p) => {
+      p.classList.toggle('active', p.id === `tab-${tabName}`);
+    });
+    if (tabName === 'updater' && !(state.bootloader && state.bootloader.found)) {
+      refreshBootloader();
+    }
+  }
+
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => openTab(btn.dataset.tab));
   });
+
+  if (el.badgeApp) {
+    el.badgeApp.addEventListener('click', () => openTab('updater'));
+  }
 
   /* CSV Logger Events */
   el.btnLogStart.addEventListener('click', () => {
@@ -972,16 +988,43 @@
     el.consoleLog.textContent = '';
   });
 
-  /* Firmware Updater Events */
+  /* Firmware & App Updater Events */
   el.inputGhToken.value = localStorage.getItem('opendws_gh_token') || '';
   el.inputGhToken.addEventListener('change', () => {
     localStorage.setItem('opendws_gh_token', el.inputGhToken.value.trim());
   });
 
+  function pickAppAssetForCurrentMode(rel) {
+    if (!rel) return null;
+    if (state.appInfo && state.appInfo.isPortable) {
+      return rel.portableAsset || rel.setupAsset || null;
+    }
+    return rel.setupAsset || rel.portableAsset || null;
+  }
+
   function updateFlashButtons() {
     const hasBl = Boolean(state.bootloader && state.bootloader.found);
-    el.btnDownloadFlash.disabled = !(hasBl && state.githubRelease && state.githubRelease.binAsset);
+    const hasBin = Boolean(state.githubRelease && state.githubRelease.binAsset);
+    const appAsset = pickAppAssetForCurrentMode(state.githubRelease);
+    el.btnDownloadFlash.disabled = !(hasBl && hasBin);
+    if (el.btnDownloadBin) el.btnDownloadBin.disabled = !hasBin;
+    if (el.btnUpdateApp) el.btnUpdateApp.disabled = !appAsset;
     el.btnFlashLocalBin.disabled = !(hasBl && state.localBin && state.localBin.path);
+  }
+
+  async function loadAppInfo() {
+    try {
+      const info = await window.opendws.getAppInfo();
+      if (info && info.version) {
+        state.appInfo = info;
+        if (el.badgeApp) {
+          el.badgeApp.textContent = `App: v${info.version}`;
+        }
+        if (el.appUpdateInfo) {
+          el.appUpdateInfo.textContent = `Installiert: v${info.version} (${info.isPortable ? 'Portable' : 'Setup'})`;
+        }
+      }
+    } catch {}
   }
 
   async function refreshBootloader() {
@@ -1000,33 +1043,70 @@
     updateFlashButtons();
   }
 
-  el.btnDetectBootloader.addEventListener('click', refreshBootloader);
-
-  el.btnCheckGithub.addEventListener('click', async () => {
-    el.githubReleaseInfo.textContent = 'Frage GitHub Releases ab...';
+  async function checkGithubUpdates(silent = false) {
+    if (!silent) {
+      el.githubReleaseInfo.textContent = 'Frage GitHub Releases ab...';
+      if (el.appUpdateInfo) el.appUpdateInfo.textContent = 'Prüfe App-Updates...';
+    }
     el.btnDownloadFlash.disabled = true;
+    if (el.btnDownloadBin) el.btnDownloadBin.disabled = true;
+    if (el.btnUpdateApp) el.btnUpdateApp.disabled = true;
     try {
       const token = el.inputGhToken.value.trim();
       const rel = await window.opendws.checkGithubRelease(token);
       state.githubRelease = rel;
-      el.githubReleaseInfo.textContent = `${rel.tag} · ${rel.binAsset.name} (${(rel.binAsset.size / 1024).toFixed(1)} KB)`;
+      if (rel.binAsset) {
+        el.githubReleaseInfo.textContent = `${rel.tag} · ${rel.binAsset.name} (${(rel.binAsset.size / 1024).toFixed(1)} KB)`;
+      } else {
+        el.githubReleaseInfo.textContent = `${rel.tag} (kein .bin Asset)`;
+      }
       el.linkGithubRelease.classList.remove('hidden');
       el.linkGithubRelease.onclick = (e) => {
         e.preventDefault();
         window.opendws.openExternal(rel.htmlUrl);
       };
-      setToast(`Neuestes Firmware-Release gefunden: ${rel.tag}`);
+
+      const curVer = rel.currentAppVersion || (state.appInfo && state.appInfo.version) || '---';
+      const appAsset = pickAppAssetForCurrentMode(rel);
+      if (el.appUpdateInfo) {
+        if (rel.appUpdateAvailable && appAsset) {
+          el.appUpdateInfo.textContent = `Update verfügbar: v${curVer} -> ${rel.tag} (${(appAsset.size / (1024 * 1024)).toFixed(1)} MB)`;
+        } else if (rel.appUpdateAvailable) {
+          el.appUpdateInfo.textContent = `Update verfügbar: v${curVer} -> ${rel.tag} (im Browser laden)`;
+        } else {
+          el.appUpdateInfo.textContent = `Aktuell: v${curVer} (Neueste: ${rel.tag})`;
+        }
+      }
+      if (el.badgeApp) {
+        if (rel.appUpdateAvailable) {
+          el.badgeApp.textContent = `Update: ${rel.tag}`;
+          el.badgeApp.className = 'badge badge-warn clickable';
+        } else {
+          el.badgeApp.textContent = `App: v${curVer}`;
+          el.badgeApp.className = 'badge badge-ok clickable';
+        }
+      }
+      if (!silent) {
+        setToast(`GitHub Release geladen: ${rel.tag}`);
+      }
     } catch (err) {
-      state.githubRelease = null;
-      el.githubReleaseInfo.textContent = err.message;
+      if (!silent) {
+        state.githubRelease = null;
+        el.githubReleaseInfo.textContent = err.message;
+        if (el.appUpdateInfo) el.appUpdateInfo.textContent = err.message;
+        setToast(`Update-Prüfung fehlgeschlagen: ${err.message}`);
+      }
     }
     updateFlashButtons();
-  });
+  }
+
+  el.btnDetectBootloader.addEventListener('click', refreshBootloader);
+  el.btnCheckGithub.addEventListener('click', () => checkGithubUpdates(false));
 
   el.btnDownloadFlash.addEventListener('click', async () => {
-    if (!state.githubRelease || !state.bootloader.found) return;
+    if (!state.githubRelease || !state.githubRelease.binAsset || !state.bootloader.found) return;
     el.btnDownloadFlash.disabled = true;
-    setToast('Lade Firmware & SHA-256 herunter und flashe...');
+    setToast('Lade Firmware herunter und flashe auf BOOTLOADER...');
     try {
       const res = await window.opendws.downloadAndFlash({
         binAsset: state.githubRelease.binAsset,
@@ -1040,6 +1120,54 @@
     }
     updateFlashButtons();
   });
+
+  if (el.btnDownloadBin) {
+    el.btnDownloadBin.addEventListener('click', async () => {
+      if (!state.githubRelease || !state.githubRelease.binAsset) return;
+      el.btnDownloadBin.disabled = true;
+      setToast('Lade Firmware-Binary herunter...');
+      try {
+        const res = await window.opendws.downloadBin({
+          binAsset: state.githubRelease.binAsset,
+          token: el.inputGhToken.value.trim(),
+        });
+        if (res && !res.canceled) {
+          setToast(`Firmware gespeichert (${res.bytesWritten} B): ${res.path}`);
+        } else {
+          setToast('Speichern abgebrochen.');
+        }
+      } catch (err) {
+        setToast(`Download-Fehler: ${err.message}`);
+      }
+      updateFlashButtons();
+    });
+  }
+
+  if (el.btnUpdateApp) {
+    el.btnUpdateApp.addEventListener('click', async () => {
+      const asset = pickAppAssetForCurrentMode(state.githubRelease);
+      if (!asset) return;
+      el.btnUpdateApp.disabled = true;
+      if (el.appUpdateInfo) {
+        el.appUpdateInfo.textContent = `Lade ${asset.name} herunter...`;
+      }
+      setToast(`Lade App-Update herunter (${(asset.size / (1024 * 1024)).toFixed(1)} MB)...`);
+      try {
+        const res = await window.opendws.downloadAndInstallApp({
+          asset,
+          isPortable: Boolean(state.appInfo && state.appInfo.isPortable),
+          token: el.inputGhToken.value.trim(),
+        });
+        setToast(`Update gestartet (${res.destPath}) — App wird neu gestartet...`);
+      } catch (err) {
+        if (el.appUpdateInfo) {
+          el.appUpdateInfo.textContent = `Update-Fehler: ${err.message}`;
+        }
+        setToast(`App-Update fehlgeschlagen: ${err.message}`);
+        updateFlashButtons();
+      }
+    });
+  }
 
   el.btnPickLocalBin.addEventListener('click', async () => {
     try {
@@ -1065,6 +1193,9 @@
       setToast(`Flash-Fehler: ${err.message}`);
     }
   });
+
+  loadAppInfo();
+  setTimeout(() => checkGithubUpdates(true), 2000);
 
   window.addEventListener('resize', drawChart);
   setInterval(() => {

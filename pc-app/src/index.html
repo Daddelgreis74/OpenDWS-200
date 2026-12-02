@@ -20,6 +20,7 @@
         </div>
       </div>
       <div class="top-badges">
+        <span class="badge badge-muted clickable" id="badgeApp" title="Updates &amp; Flash öffnen">App: v---</span>
         <span class="badge badge-muted" id="badgeFw">FW: ---</span>
         <span class="badge badge-muted" id="badgeHandle">HDL: ---</span>
         <span class="badge badge-muted" id="badgeState">OFFLINE</span>
@@ -213,7 +214,7 @@
         <div class="tab-buttons">
           <button class="tab-btn active" data-tab="logger">CSV-Datenlogger</button>
           <button class="tab-btn" data-tab="console">USB-Konsole</button>
-          <button class="tab-btn" data-tab="updater">Firmware-Updater</button>
+          <button class="tab-btn" data-tab="updater">Updates &amp; Flash</button>
         </div>
         <span class="status-toast" id="statusToast">Bereit.</span>
       </div>
@@ -256,40 +257,44 @@
         </form>
       </div>
 
-      <!-- Tab: Firmware Updater -->
+      <!-- Tab: Updates & Flash -->
       <div class="tab-panel" id="tab-updater">
         <div class="updater-grid">
           <div class="updater-box">
-            <div class="updater-title">1. Bootloader-Laufwerk (<code>BOOTLOADER</code>)</div>
+            <div class="updater-title">1. Station-Firmware (<code>BOOTLOADER</code>)</div>
             <p class="updater-desc">
               Station ausschalten, <strong>MODE (<code>PD2</code>)</strong> gedrückt halten und per USB-C verbinden.
-              Das Laufwerk <code>BOOTLOADER</code> erscheint dann automatisch.
             </p>
             <div class="inline-group">
               <span id="bootloaderStatus" class="badge badge-muted">Nicht geprüft</span>
               <button class="btn btn-sm" id="btnDetectBootloader">Laufwerk suchen</button>
             </div>
+            <div class="updater-meta mono" id="githubReleaseInfo">Noch nicht abgefragt.</div>
+            <div class="inline-group">
+              <button class="btn btn-sm" id="btnCheckGithub">Auf Updates prüfen</button>
+              <button class="btn btn-sm btn-primary" id="btnDownloadFlash" disabled>Firmware flashen</button>
+              <button class="btn btn-sm" id="btnDownloadBin" disabled>.bin speichern</button>
+            </div>
           </div>
 
           <div class="updater-box">
-            <div class="updater-title">2. GitHub Release (<code>Daddelgreis74/OpenDWS-200</code>)</div>
-            <div class="inline-group wide">
-              <input type="password" id="inputGhToken" class="input-text input-sm" placeholder="Optionales GitHub Token (nur für Private-Repo lokal gespeichert)" />
-              <button class="btn btn-sm" id="btnCheckGithub">Prüfen</button>
-            </div>
-            <div class="updater-meta mono" id="githubReleaseInfo">Noch nicht abgefragt.</div>
+            <div class="updater-title">2. Studio App-Update</div>
+            <div class="updater-meta mono" id="appUpdateInfo">Installierte Version: ---</div>
             <div class="inline-group">
-              <button class="btn btn-sm btn-primary" id="btnDownloadFlash" disabled>Herunterladen &amp; Flashen</button>
+              <button class="btn btn-sm btn-ok" id="btnUpdateApp" disabled>App jetzt aktualisieren</button>
               <a href="#" id="linkGithubRelease" class="link hidden">Release im Browser öffnen</a>
             </div>
           </div>
 
           <div class="updater-box">
-            <div class="updater-title">3. Lokale <code>.bin</code>-Datei flashen</div>
+            <div class="updater-title">3. Lokale <code>.bin</code> &amp; Token</div>
             <div class="updater-meta mono" id="localBinInfo">Keine Datei ausgewählt.</div>
             <div class="inline-group">
               <button class="btn btn-sm" id="btnPickLocalBin">.bin wählen...</button>
               <button class="btn btn-sm btn-ok" id="btnFlashLocalBin" disabled>Auf BOOTLOADER kopieren</button>
+            </div>
+            <div class="inline-group wide">
+              <input type="password" id="inputGhToken" class="input-text input-sm" placeholder="Optionales GitHub Token (bei Rate-Limit / Private-Repo)" />
             </div>
           </div>
         </div>

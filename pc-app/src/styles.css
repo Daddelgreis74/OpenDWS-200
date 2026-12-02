@@ -587,6 +587,10 @@ html, body {
   text-decoration: underline;
 }
 
+.clickable {
+  cursor: pointer;
+}
+
 /* Port Picker Modal */
 .modal-backdrop {
   position: fixed;

@@ -16,6 +16,9 @@ contextBridge.exposeInMainWorld('opendws', {
   saveCsv(csvContent) {
     return ipcRenderer.invoke('csv:save', csvContent);
   },
+  getAppInfo() {
+    return ipcRenderer.invoke('app:get-info');
+  },
   detectBootloader() {
     return ipcRenderer.invoke('fw:detect-bootloader');
   },
@@ -30,6 +33,12 @@ contextBridge.exposeInMainWorld('opendws', {
   },
   downloadAndFlash(payload) {
     return ipcRenderer.invoke('fw:download-and-flash', payload);
+  },
+  downloadBin(payload) {
+    return ipcRenderer.invoke('fw:download-bin', payload);
+  },
+  downloadAndInstallApp(payload) {
+    return ipcRenderer.invoke('app:download-and-install', payload);
   },
   openExternal(url) {
     return ipcRenderer.invoke('app:open-external', url);
