@@ -12,6 +12,10 @@
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0"
   },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "tar": "^8.0.5"
+  },
   "build": {
     "appId": "dev.daddelgreis.opendws200studio",
     "productName": "OpenDWS-200 Studio",
