@@ -1,5 +1,5 @@
 PROJECT := opendws200
-VERSION ?= v1.1.2
+VERSION ?= v1.1.3
 BUILD := build
 DIST := dist
 OUT_BIN := $(DIST)/OpenDWS-200-Firmware-$(VERSION).bin

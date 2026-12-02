@@ -2,6 +2,11 @@
 
 All notable releases of **OpenDWS-200** (Firmware + **OpenDWS-200 Studio**).
 
+## [v1.1.3] — Fast Windows Registry COM Port Detection & Header Port Selector
+- **Fast Windows Registry COM Detection (`pc-app/src/serial_ports.js`):** Queries `HKLM\HARDWARE\DEVICEMAP\SERIALCOMM` and `HKLM\SYSTEM\CurrentControlSet\Enum\USB` (`VID_2E3C` / `PID_5740`) via `reg.exe` (~50–75 ms) with numerical port sorting (`COM2`, `COM4`, `COM10`) and a `10 s` PowerShell fallback for slower PCs and Windows tablets.
+- **Reliable Tablet/Hub Matching & Bootloader Guard (`pc-app/src/main.js`):** Matches OpenDWS-200 ports in `select-serial-port` using both hex/decimal VID/PID and Registry `PortName` lookup, supports direct `preferredPort` selection (`AUTO` or `COMx`), and guards `detectBootloaderVolume()` against concurrent scans (`10 s` timeout).
+- **Topbar COM Port Selector (`pc-app/src/index.html`, `pc-app/src/renderer.js`):** Added a compact `COM: Auto` / `COMx (DWS-200)` dropdown in the header, persisted in `localStorage` (`opendws.preferredComPort`), with automatic reconnect on selection change.
+
 ## [v1.1.2] — USB Device & Port Naming (`OpenDWS-200`)
 - **Firmware USB CDC Descriptors (`src/usb_cdc.c`):** Updated the USB product string, serial string, and CDC interface string indices (`iInterface = 2`) to `OpenDWS-200` (replacing `OpenDWS-200 Phase-2 CDC` / `DWS200-P1`).
 - **OpenDWS-200 Studio Port Picker:** Displays detected station ports as `OpenDWS-200 (COMx)` instead of Windows' generic `Serielles USB-Gerät`.
