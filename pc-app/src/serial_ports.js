@@ -30,6 +30,22 @@ function parseSerialCommOutput(stdout) {
   return sortComPorts(found);
 }
 
+function parseServiceEnumInstances(stdout) {
+  const instances = [];
+  for (const rawLine of String(stdout || '').split(/\r?\n/)) {
+    const m = /^\s*\d+\s+REG_SZ\s+(.+)$/i.exec(rawLine);
+    if (m && m[1].trim()) {
+      instances.push(m[1].trim());
+    }
+  }
+  return [...new Set(instances)];
+}
+
+function isOpenDwsInstanceId(instanceId) {
+  const s = String(instanceId || '').toUpperCase();
+  return s.includes(`VID_${OPENDWS_VID_HEX}`) && s.includes(`PID_${OPENDWS_PID_HEX}`);
+}
+
 function parseUsbEnumKeys(stdout, { pid = OPENDWS_PID_HEX } = {}) {
   const keys = [];
   const pidNeedle = String(pid || '').trim().toUpperCase();
@@ -176,12 +192,12 @@ async function listActivePortsFromRegistry() {
 
 async function listVid2e3cPortsFromRegistry() {
   if (process.platform !== 'win32') return [];
-  const enumRes = await execReg(['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Enum\\USB', '/f', 'VID_2E3C', '/k']);
+  const enumRes = await execReg(['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Services\\usbser\\Enum']);
   if (!enumRes.ok) return [];
-  const keys = parseUsbEnumKeys(enumRes.stdout, { pid: OPENDWS_PID_HEX });
-  if (keys.length === 0) return [];
+  const instances = parseServiceEnumInstances(enumRes.stdout).filter(isOpenDwsInstanceId);
+  if (instances.length === 0) return [];
   const subResults = await Promise.all(
-    keys.map((key) => execReg(['query', key, '/s', '/v', 'PortName']))
+    instances.map((inst) => execReg(['query', `HKLM\\SYSTEM\\CurrentControlSet\\Enum\\${inst}\\Device Parameters`, '/v', 'PortName']))
   );
   const found = [];
   for (const sub of subResults) {
@@ -203,7 +219,7 @@ function listPortsViaPowerShell(timeout = 10000) {
     "    if ($_.FriendlyName -match '\\((COM\\d+)\\)') {",
     '      $p = $matches[1].ToUpper()',
     '      $active += $p',
-    "      if ($_.InstanceId -match 'VID_2E3C' -and ($_.InstanceId -notmatch 'PID_' -or $_.InstanceId -match 'PID_5740')) { $vid += $p }",
+    "      if ($_.InstanceId -match 'VID_2E3C' -and $_.InstanceId -match 'PID_5740') { $vid += $p }",
     '    }',
     '  }',
     '} catch {}',
@@ -213,7 +229,7 @@ function listPortsViaPowerShell(timeout = 10000) {
     '      if ($_.DeviceID) {',
     '        $p = $_.DeviceID.ToUpper()',
     '        $active += $p',
-    "        if ($_.PNPDeviceID -match 'VID_2E3C' -and ($_.PNPDeviceID -notmatch 'PID_' -or $_.PNPDeviceID -match 'PID_5740')) { $vid += $p }",
+    "        if ($_.PNPDeviceID -match 'VID_2E3C' -and $_.PNPDeviceID -match 'PID_5740') { $vid += $p }",
     '      }',
     '    }',
     '  } catch {}',
@@ -289,6 +305,8 @@ module.exports = {
   extractComPort,
   sortComPorts,
   parseSerialCommOutput,
+  parseServiceEnumInstances,
+  isOpenDwsInstanceId,
   parseUsbEnumKeys,
   parsePortNamesFromReg,
   normalizePreferredPort,

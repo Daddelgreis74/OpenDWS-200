@@ -49,6 +49,24 @@ test('parseUsbEnumKeys and parsePortNamesFromReg extract VID_2E3C / PID_5740 por
   assert.deepEqual(serialPorts.parsePortNamesFromReg(portOut), ['COM4']);
 });
 
+test('parseServiceEnumInstances and isOpenDwsInstanceId isolate live 2E3C:5740 devices', () => {
+  const svcEnum = [
+    'HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\usbser\\Enum',
+    '    Count    REG_DWORD    0x2',
+    '    NextInstance    REG_DWORD    0x2',
+    '    0    REG_SZ    USB\\VID_2E3C&PID_5740\\DWS200',
+    '    1    REG_SZ    USB\\VID_2E3C&PID_5720&MI_01\\6&34717737&0&0001',
+  ].join('\r\n');
+  const instances = serialPorts.parseServiceEnumInstances(svcEnum);
+  assert.deepEqual(instances, [
+    'USB\\VID_2E3C&PID_5740\\DWS200',
+    'USB\\VID_2E3C&PID_5720&MI_01\\6&34717737&0&0001',
+  ]);
+  assert.equal(serialPorts.isOpenDwsInstanceId(instances[0]), true);
+  assert.equal(serialPorts.isOpenDwsInstanceId(instances[1]), false);
+  assert.equal(serialPorts.isOpenDwsInstanceId('USB\\VID_1A86&PID_7523\\5&1'), false);
+});
+
 test('normalizePreferredPort validates AUTO vs COMx cleanly', () => {
   assert.equal(serialPorts.normalizePreferredPort(null), 'AUTO');
   assert.equal(serialPorts.normalizePreferredPort(''), 'AUTO');
