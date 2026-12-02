@@ -2,6 +2,10 @@
 
 All notable releases of **OpenDWS-200** (Firmware + **OpenDWS-200 Studio**).
 
+## [v1.1.2] — USB Device & Port Naming (`OpenDWS-200`)
+- **Firmware USB CDC Descriptors (`src/usb_cdc.c`):** Updated the USB product string, serial string, and CDC interface string indices (`iInterface = 2`) to `OpenDWS-200` (replacing `OpenDWS-200 Phase-2 CDC` / `DWS200-P1`).
+- **OpenDWS-200 Studio Port Picker:** Displays detected station ports as `OpenDWS-200 (COMx)` instead of Windows' generic `Serielles USB-Gerät`.
+
 ## [v1.1.1] — Station Firmware & Studio App Updater Fixes
 - **Reliable GitHub Downloads (`net.fetch`):** Switched release checks and asset downloads in **OpenDWS-200 Studio** to Electron's `net.fetch` (honors Windows system proxy & root certificate store), using direct `browserDownloadUrl` for public releases and stripping `Authorization` headers on CDN redirects.
 - **Improved `BOOTLOADER` Detection & Flushing:** Replaced `Get-Volume` with `Win32_LogicalDisk` (`DriveType=2`) detection + `<= 16 MB` removable-drive fallback for tiny MCU FAT12/FAT16 bootloader drives, added explicit `fsync` flushing on write, and added a `.bin speichern` button to save firmware files locally.
