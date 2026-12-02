@@ -8,6 +8,7 @@
   const OPENDWS_VID = 0x2e3c;
   const OPENDWS_PID = 0x5740;
   const STORAGE_AUTO_CONNECT = 'opendws.autoConnect';
+  const STORAGE_PREFERRED_PORT = 'opendws.preferredComPort';
   const STORAGE_PRESETS = 'opendws.presets';
   const DEFAULT_PRESETS = [200, 300, 350];
 
@@ -41,6 +42,8 @@
     connecting: false,
     manualDisconnect: false,
     autoConnect: localStorage.getItem(STORAGE_AUTO_CONNECT) !== '0',
+    preferredPort: localStorage.getItem(STORAGE_PREFERRED_PORT) || 'AUTO',
+    activeComPort: '',
     presets: loadStoredPresets(),
     stationHasPresets: false,
     chartPaused: false,
@@ -102,6 +105,7 @@
     faultBannerTitle: document.getElementById('faultBannerTitle'),
     faultBannerDesc: document.getElementById('faultBannerDesc'),
     btnBannerClearFault: document.getElementById('btnBannerClearFault'),
+    selectComPort: document.getElementById('selectComPort'),
     chkAutoConnect: document.getElementById('chkAutoConnect'),
     btnConnect: document.getElementById('btnConnect'),
 
@@ -377,7 +381,8 @@
     state.lastInfo = info;
     el.badgeFw.textContent = `FW: ${info.fw}`;
     el.badgeFw.className = 'badge badge-cyan';
-    el.mcuLabel.textContent = `${info.mcu} @ ${info.clk} · Verbunden`;
+    const portSuffix = state.activeComPort ? ` · ${state.activeComPort}` : '';
+    el.mcuLabel.textContent = `${info.mcu} @ ${info.clk}${portSuffix} · Verbunden`;
   }
 
   function handleIncomingLine(rawLine) {
@@ -483,8 +488,11 @@
     el.connDot.classList.add('online');
     el.btnConnect.textContent = 'Trennen';
     el.btnConnect.className = 'btn btn-danger';
-    el.mcuLabel.textContent = 'Verbunden — frage Geräteinformationen ab...';
-    setToast('Verbunden mit OpenDWS-200.');
+    el.mcuLabel.textContent = state.activeComPort
+      ? `Verbunden (${state.activeComPort}) — frage Geräteinformationen ab...`
+      : 'Verbunden — frage Geräteinformationen ab...';
+    setToast(state.activeComPort ? `Verbunden mit OpenDWS-200 (${state.activeComPort}).` : 'Verbunden mit OpenDWS-200.');
+    refreshComPortList();
 
     readLoop(port.readable);
 
@@ -507,7 +515,9 @@
       const port = await navigator.serial.requestPort();
       await openSerialPort(port);
     } catch (err) {
-      if (err && err.name !== 'NotFoundError') {
+      if (err && err.name === 'NotFoundError' && state.preferredPort && state.preferredPort !== 'AUTO') {
+        setToast(`Port ${state.preferredPort} nicht gefunden.`);
+      } else if (err && err.name !== 'NotFoundError') {
         setToast(`Verbindung fehlgeschlagen: ${err.message}`);
       }
     } finally {
@@ -515,14 +525,14 @@
     }
   }
 
-  async function tryAutoConnect() {
+  async function tryAutoConnect(force = false) {
     if (!('serial' in navigator)) return;
-    if (!state.autoConnect || state.connected || state.connecting || state.manualDisconnect) return;
+    if ((!force && !state.autoConnect) || state.connected || state.connecting || state.manualDisconnect) return;
     if (el.portModal && !el.portModal.classList.contains('hidden')) return;
 
     state.connecting = true;
     try {
-      if (typeof navigator.serial.getPorts === 'function') {
+      if (state.preferredPort === 'AUTO' && typeof navigator.serial.getPorts === 'function') {
         const granted = await navigator.serial.getPorts();
         const known = granted.find(isOpenDwsWebSerialPort);
         if (known) {
@@ -571,6 +581,7 @@
     } catch {}
 
     state.stationHasPresets = false;
+    state.activeComPort = '';
     resetTempDisplayFilter();
     if (el.faultBanner) el.faultBanner.classList.add('hidden');
     el.kpiTemp.textContent = '--- °C';
@@ -585,6 +596,7 @@
     el.badgeState.textContent = 'OFFLINE';
     el.mcuLabel.textContent = 'Nicht verbunden (USB CDC VID 0x2E3C)';
     setToast(message);
+    refreshComPortList();
   }
 
   /* High-DPI Live Dual-Axis Chart */
@@ -721,6 +733,60 @@
     const mm = String(Math.floor(s / 60)).padStart(2, '0');
     const ss = String(s % 60).padStart(2, '0');
     el.logElapsed.textContent = `${mm}:${ss}`;
+  }
+
+  let isRefreshingComPorts = false;
+  let lastComRefreshAt = 0;
+
+  async function refreshComPortList(force = false) {
+    if (!el.selectComPort || !window.opendws || typeof window.opendws.listSerialPorts !== 'function') return;
+    if (isRefreshingComPorts) return;
+    const now = Date.now();
+    if (!force && now - lastComRefreshAt < 300) return;
+    isRefreshingComPorts = true;
+    lastComRefreshAt = now;
+    try {
+      const info = await window.opendws.listSerialPorts();
+      const ports = info && Array.isArray(info.ports) ? info.ports : [];
+      const currentVal = state.preferredPort || 'AUTO';
+
+      el.selectComPort.innerHTML = '';
+      const autoOpt = document.createElement('option');
+      autoOpt.value = 'AUTO';
+      autoOpt.textContent = 'COM: Auto';
+      el.selectComPort.appendChild(autoOpt);
+
+      const seen = new Set(['AUTO']);
+      for (const entry of ports) {
+        if (!entry || !entry.port || seen.has(entry.port)) continue;
+        seen.add(entry.port);
+        const opt = document.createElement('option');
+        opt.value = entry.port;
+        opt.textContent = entry.isOpenDws ? `${entry.port} (DWS-200)` : entry.port;
+        el.selectComPort.appendChild(opt);
+      }
+
+      if (currentVal !== 'AUTO' && !seen.has(currentVal)) {
+        const savedOpt = document.createElement('option');
+        savedOpt.value = currentVal;
+        savedOpt.textContent = `${currentVal} (offline)`;
+        el.selectComPort.appendChild(savedOpt);
+      }
+      el.selectComPort.value = currentVal;
+    } catch {
+      // Ignore transient enumeration errors
+    } finally {
+      isRefreshingComPorts = false;
+    }
+  }
+
+  if (window.opendws && typeof window.opendws.onSelectedSerialPort === 'function') {
+    window.opendws.onSelectedSerialPort((portName) => {
+      state.activeComPort = portName || '';
+      if (state.connected && state.lastInfo) {
+        updateInfoUI(state.lastInfo);
+      }
+    });
   }
 
   /* COM Port Modal Handler */
@@ -1195,6 +1261,41 @@
     }
   });
 
+  if (el.selectComPort) {
+    if (window.opendws && typeof window.opendws.setPreferredPort === 'function') {
+      window.opendws.setPreferredPort(state.preferredPort).then((res) => {
+        if (res && res.preferredPort) {
+          state.preferredPort = res.preferredPort;
+        }
+      });
+    }
+    refreshComPortList(true);
+    el.selectComPort.addEventListener('focus', () => refreshComPortList());
+    el.selectComPort.addEventListener('mousedown', () => refreshComPortList());
+    el.selectComPort.addEventListener('change', async () => {
+      const val = el.selectComPort.value || 'AUTO';
+      state.preferredPort = val;
+      localStorage.setItem(STORAGE_PREFERRED_PORT, val);
+      if (window.opendws && typeof window.opendws.setPreferredPort === 'function') {
+        const res = await window.opendws.setPreferredPort(val);
+        if (res && res.preferredPort) {
+          state.preferredPort = res.preferredPort;
+        }
+      }
+      if (state.connected) {
+        await disconnectSerial('Wechsle COM-Port...', false);
+      }
+      state.manualDisconnect = false;
+      if (state.preferredPort === 'AUTO') {
+        setToast('COM-Port: Automatisch');
+        await tryAutoConnect(true);
+      } else {
+        setToast(`COM-Port gewählt: ${state.preferredPort}`);
+        await connectSerial();
+      }
+    });
+  }
+
   loadAppInfo();
   setTimeout(() => checkGithubUpdates(true), 2000);
 
@@ -1211,13 +1312,15 @@
 
   if ('serial' in navigator) {
     navigator.serial.addEventListener('connect', (event) => {
-      if (event && event.target && !isOpenDwsWebSerialPort(event.target)) {
+      refreshComPortList(true);
+      if (event && event.target && !isOpenDwsWebSerialPort(event.target) && state.preferredPort === 'AUTO') {
         return;
       }
       state.manualDisconnect = false;
       setTimeout(tryAutoConnect, 250);
     });
     navigator.serial.addEventListener('disconnect', (event) => {
+      refreshComPortList(true);
       if (state.connected && event && event.target === state.port) {
         disconnectSerial('USB-Verbindung getrennt.');
       }

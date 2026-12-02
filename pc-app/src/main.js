@@ -11,12 +11,18 @@ const {
   isValidPeBuffer,
   pickReleaseInfo,
 } = require('./updater_helpers');
+const serialPorts = require('./serial_ports');
 
 const REPO_API_RELEASES = 'https://api.github.com/repos/Daddelgreis74/OpenDWS-200/releases?per_page=20';
 
 let mainWindow = null;
 let pendingSerialCallback = null;
 let autoSelectOpenDws = false;
+let preferredSerialPort = 'AUTO';
+let lastSelectedComPort = '';
+let lastMappedPorts = [];
+let serialSelectSeq = 0;
+let bootloaderScanPromise = null;
 
 function clearPendingSerialCallback() {
   if (typeof pendingSerialCallback === 'function') {
@@ -28,14 +34,6 @@ function clearPendingSerialCallback() {
       // Ignore stale callback errors during shutdown
     }
   }
-}
-
-function isOpenDwsPort(port) {
-  const vidRaw = String(port.vendorId || '').trim().toLowerCase();
-  const pidRaw = String(port.productId || '').trim().toLowerCase();
-  const vidMatch = vidRaw === '2e3c' || vidRaw === '0x2e3c' || Number.parseInt(vidRaw, 10) === 0x2e3c;
-  const pidMatch = pidRaw === '5740' || pidRaw === '0x5740' || Number.parseInt(pidRaw, 10) === 0x5740;
-  return vidMatch && (!pidRaw || pidMatch);
 }
 
 function createWindow() {
@@ -140,7 +138,10 @@ async function writeFileFlushed(destPath, buf) {
 }
 
 function detectBootloaderVolume() {
-  return new Promise((resolve) => {
+  if (bootloaderScanPromise) {
+    return bootloaderScanPromise;
+  }
+  bootloaderScanPromise = new Promise((resolve) => {
     if (process.platform !== 'win32') {
       resolve({ found: false, reason: 'Bootloader-Autoerkennung ist auf Windows verfügbar.' });
       return;
@@ -150,46 +151,54 @@ function detectBootloaderVolume() {
       '| Select-Object DeviceID, VolumeName, Size, FreeSpace',
       '| ConvertTo-Json -Compress',
     ].join(' ');
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 6000 }, (err, stdout) => {
-      if (err) {
-        resolve({ found: false, reason: err.message });
-        return;
-      }
-      const raw = String(stdout || '').trim();
-      if (!raw) {
-        resolve({ found: false });
-        return;
-      }
-      try {
-        const parsed = JSON.parse(raw);
-        const list = Array.isArray(parsed) ? parsed : [parsed];
-        const valid = list.filter((d) => d && d.DeviceID);
-        const vol =
-          valid.find((d) => /^(BOOTLOADER|DWS[-_]?200|FNIRSI|AT32)/i.test(String(d.VolumeName || '').trim())) ||
-          valid.find((d) => Number(d.Size || 0) > 0 && Number(d.Size || 0) <= 16 * 1024 * 1024);
-        if (!vol || !vol.DeviceID) {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', ps],
+      { timeout: 10000, windowsHide: true },
+      (err, stdout) => {
+        if (err) {
+          resolve({ found: false, reason: err.message });
+          return;
+        }
+        const raw = String(stdout || '').trim();
+        if (!raw) {
           resolve({ found: false });
           return;
         }
-        const driveLetter = String(vol.DeviceID).replace(':', '').toUpperCase().slice(0, 1);
-        const rootPath = `${driveLetter}:\\`;
-        if (!fs.existsSync(rootPath)) {
-          resolve({ found: false });
-          return;
+        try {
+          const parsed = JSON.parse(raw);
+          const list = Array.isArray(parsed) ? parsed : [parsed];
+          const valid = list.filter((d) => d && d.DeviceID);
+          const vol =
+            valid.find((d) => /^(BOOTLOADER|DWS[-_]?200|FNIRSI|AT32)/i.test(String(d.VolumeName || '').trim())) ||
+            valid.find((d) => Number(d.Size || 0) > 0 && Number(d.Size || 0) <= 16 * 1024 * 1024);
+          if (!vol || !vol.DeviceID) {
+            resolve({ found: false });
+            return;
+          }
+          const driveLetter = String(vol.DeviceID).replace(':', '').toUpperCase().slice(0, 1);
+          const rootPath = `${driveLetter}:\\`;
+          if (!fs.existsSync(rootPath)) {
+            resolve({ found: false });
+            return;
+          }
+          resolve({
+            found: true,
+            driveLetter,
+            rootPath,
+            label: String(vol.VolumeName || 'BOOTLOADER').trim() || 'BOOTLOADER',
+            sizeBytes: Number(vol.Size || 0),
+            freeBytes: Number(vol.FreeSpace || 0),
+          });
+        } catch (parseErr) {
+          resolve({ found: false, reason: parseErr.message });
         }
-        resolve({
-          found: true,
-          driveLetter,
-          rootPath,
-          label: String(vol.VolumeName || 'BOOTLOADER').trim() || 'BOOTLOADER',
-          sizeBytes: Number(vol.Size || 0),
-          freeBytes: Number(vol.FreeSpace || 0),
-        });
-      } catch (parseErr) {
-        resolve({ found: false, reason: parseErr.message });
       }
-    });
+    );
+  }).finally(() => {
+    bootloaderScanPromise = null;
   });
+  return bootloaderScanPromise;
 }
 
 function assertValidFirmwareBuffer(buf) {
@@ -214,33 +223,49 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'serial');
   session.defaultSession.setDevicePermissionHandler((details) => details.deviceType === 'serial');
 
-  session.defaultSession.on('select-serial-port', (event, portList, _webContents, callback) => {
+  session.defaultSession.on('select-serial-port', async (event, portList, _webContents, callback) => {
     event.preventDefault();
     clearPendingSerialCallback();
     const autoSelect = autoSelectOpenDws;
     autoSelectOpenDws = false;
+    const reqSeq = ++serialSelectSeq;
 
-    const mapped = (portList || [])
-      .map((p) => {
-        const openDws = isOpenDwsPort(p);
-        return {
-          portId: p.portId,
-          portName: p.portName || p.displayName || p.portId,
-          displayName: openDws ? 'OpenDWS-200' : (p.displayName || p.portName || ''),
-          vendorId: p.vendorId || '',
-          productId: p.productId || '',
-          serialNumber: p.serialNumber || '',
-          isOpenDws: openDws,
-        };
-      })
-      .sort((a, b) => {
-        if (a.isOpenDws !== b.isOpenDws) return a.isOpenDws ? -1 : 1;
-        return String(a.portName).localeCompare(String(b.portName));
-      });
+    const rawPorts = Array.isArray(portList) ? portList : [];
+    let vidPorts = await serialPorts.listVid2e3cPortsFromRegistry();
+    if (
+      vidPorts.length === 0 &&
+      rawPorts.length > 0 &&
+      !rawPorts.some((p) => serialPorts.isOpenDwsPortEntry(p))
+    ) {
+      const ps = await serialPorts.listPortsViaPowerShell(10000);
+      vidPorts = ps.vidPorts || [];
+    }
 
-    if (autoSelect) {
-      const match = mapped.find((p) => p.isOpenDws);
-      callback(match ? String(match.portId) : '');
+    if (reqSeq !== serialSelectSeq) {
+      try {
+        callback('');
+      } catch {}
+      return;
+    }
+
+    const mapped = serialPorts.mapAndSortElectronPorts(rawPorts, vidPorts);
+    lastMappedPorts = mapped;
+
+    const decision = serialPorts.pickElectronSerialPort(mapped, {
+      preferredPort: preferredSerialPort,
+      autoSelect,
+    });
+
+    if (decision.mode === 'direct') {
+      if (decision.port) {
+        lastSelectedComPort = decision.port.comPort || decision.port.portName || '';
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('serial:selected-port', lastSelectedComPort);
+        }
+        callback(String(decision.port.portId));
+      } else {
+        callback('');
+      }
       return;
     }
 
@@ -258,11 +283,33 @@ app.whenReady().then(() => {
     return autoSelectOpenDws;
   });
 
+  ipcMain.handle('serial:list-ports', async () => serialPorts.listAllAvailablePorts());
+
+  ipcMain.handle('serial:set-preferred-port', (_event, port) => {
+    preferredSerialPort = serialPorts.normalizePreferredPort(port);
+    return { preferredPort: preferredSerialPort };
+  });
+
+  ipcMain.handle('serial:get-preferred-port', () => ({
+    preferredPort: preferredSerialPort,
+    lastSelectedPort: lastSelectedComPort,
+  }));
+
   ipcMain.handle('serial:select-port', (_event, portId) => {
     if (typeof pendingSerialCallback === 'function') {
       const cb = pendingSerialCallback;
       pendingSerialCallback = null;
-      cb(String(portId || ''));
+      const chosenId = String(portId || '');
+      if (chosenId) {
+        const match = lastMappedPorts.find((p) => String(p.portId) === chosenId);
+        if (match) {
+          lastSelectedComPort = match.comPort || match.portName || '';
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('serial:selected-port', lastSelectedComPort);
+          }
+        }
+      }
+      cb(chosenId);
       return true;
     }
     return false;

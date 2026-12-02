@@ -591,6 +591,11 @@ html, body {
   cursor: pointer;
 }
 
+.com-port-select {
+  min-width: 118px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
 /* Port Picker Modal */
 .modal-backdrop {
   position: fixed;

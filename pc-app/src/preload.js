@@ -7,6 +7,21 @@ contextBridge.exposeInMainWorld('opendws', {
     ipcRenderer.on('serial:port-list', listener);
     return () => ipcRenderer.removeListener('serial:port-list', listener);
   },
+  onSelectedSerialPort(handler) {
+    if (typeof handler !== 'function') return () => {};
+    const listener = (_event, portName) => handler(portName);
+    ipcRenderer.on('serial:selected-port', listener);
+    return () => ipcRenderer.removeListener('serial:selected-port', listener);
+  },
+  listSerialPorts() {
+    return ipcRenderer.invoke('serial:list-ports');
+  },
+  setPreferredPort(port) {
+    return ipcRenderer.invoke('serial:set-preferred-port', port);
+  },
+  getPreferredPort() {
+    return ipcRenderer.invoke('serial:get-preferred-port');
+  },
   setAutoSelect(enabled) {
     return ipcRenderer.invoke('serial:set-auto-select', !!enabled);
   },
