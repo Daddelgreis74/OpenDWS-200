@@ -2,6 +2,11 @@
 
 All notable releases of **OpenDWS-200** (Firmware + **OpenDWS-200 Studio**).
 
+## [v1.1.1] — Station Firmware & Studio App Updater Fixes
+- **Reliable GitHub Downloads (`net.fetch`):** Switched release checks and asset downloads in **OpenDWS-200 Studio** to Electron's `net.fetch` (honors Windows system proxy & root certificate store), using direct `browserDownloadUrl` for public releases and stripping `Authorization` headers on CDN redirects.
+- **Improved `BOOTLOADER` Detection & Flushing:** Replaced `Get-Volume` with `Win32_LogicalDisk` (`DriveType=2`) detection + `<= 16 MB` removable-drive fallback for tiny MCU FAT12/FAT16 bootloader drives, added explicit `fsync` flushing on write, and added a `.bin speichern` button to save firmware files locally.
+- **Built-In Studio App Updater:** Added an `Updates & Flash` tab and clickable `App: v...` topbar badge with automatic background update checks and one-click Setup / Portable `.exe` download, PE validation, and launch.
+
 ## [v1.1.0] — Anti-Aliased Sans-Serif UI & Automatic Bad-Tip Recovery
 - **4bpp Anti-Aliased Sans-Serif Display Fonts:** Replaced the blocky 5×7 bitmap font with 4 dedicated 4-bit anti-aliased Sans-Serif sizes (`6×10` UI/badges, `11×16` setpoint/subtitles, `16×22` titles & `°C`, `24×34` hero temperature) with a real `°C` degree symbol, rendered through the existing RGB565 tile buffer with zero extra SRAM.
 - **Automatic Bad-Tip Fault Recovery on Tip Replacement:** Pulling out a defective cartridge (`FAULT_OPEN_TIP`) or swapping handles now automatically clears latched tip-specific faults (`OVERCUR`, `OVERLOAD`, `OVERTEMP`, `RUNAWAY`) while preserving rail faults (`NO_24V` / `OVERVOLT`). Inserting a good tip returns cleanly to safe `0 W` `STANDBY` (requiring stand touch + lift to re-arm) without rebooting the station.
