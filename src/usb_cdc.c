@@ -96,7 +96,7 @@ static const uint8_t g_cfg_desc[67] = {
     9u, 0x02u, 67u, 0u, 2u, 1u, 0u, 0xC0u, 50u,
 
     /* Interface 0: CDC Communication */
-    9u, 0x04u, 0u, 0u, 1u, 0x02u, 0x02u, 0x01u, 0u,
+    9u, 0x04u, 0u, 0u, 1u, 0x02u, 0x02u, 0x01u, 2u,
     /* Header Functional Descriptor */
     5u, 0x24u, 0x00u, 0x10u, 0x01u,
     /* Call Management Functional Descriptor */
@@ -109,7 +109,7 @@ static const uint8_t g_cfg_desc[67] = {
     7u, 0x05u, 0x82u, 0x03u, EP2_MPS, 0u, 16u,
 
     /* Interface 1: CDC Data */
-    9u, 0x04u, 1u, 0u, 2u, 0x0Au, 0x00u, 0x00u, 0u,
+    9u, 0x04u, 1u, 0u, 2u, 0x0Au, 0x00u, 0x00u, 2u,
     /* Endpoint 1 OUT (Bulk) */
     7u, 0x05u, 0x01u, 0x02u, EP1_MPS, 0u, 0u,
     /* Endpoint 1 IN (Bulk) */
@@ -120,13 +120,13 @@ static const uint8_t g_str_lang[4] = { 4u, 0x03u, 0x09u, 0x04u };
 static const uint8_t g_str_mfg[16] = {
     16u, 0x03u, 'O',0,'p',0,'e',0,'n',0,'D',0,'W',0,'S',0
 };
-static const uint8_t g_str_prod[50] = {
-    50u, 0x03u,
-    'O',0,'p',0,'e',0,'n',0,'D',0,'W',0,'S',0,'-',0,'2',0,'0',0,'0',0,' ',0,
-    'P',0,'h',0,'a',0,'s',0,'e',0,'-',0,'2',0,' ',0,'C',0,'D',0,'C',0
+static const uint8_t g_str_prod[24] = {
+    24u, 0x03u,
+    'O',0,'p',0,'e',0,'n',0,'D',0,'W',0,'S',0,'-',0,'2',0,'0',0,'0',0
 };
-static const uint8_t g_str_ser[20] = {
-    20u, 0x03u, 'D',0,'W',0,'S',0,'2',0,'0',0,'0',0,'-',0,'P',0,'1',0
+static const uint8_t g_str_ser[24] = {
+    24u, 0x03u,
+    'O',0,'p',0,'e',0,'n',0,'D',0,'W',0,'S',0,'-',0,'2',0,'0',0,'0',0
 };
 
 static void fifo_write(uint8_t ep, const uint8_t *buf, uint16_t len) {

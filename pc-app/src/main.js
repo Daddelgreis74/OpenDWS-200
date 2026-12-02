@@ -221,15 +221,18 @@ app.whenReady().then(() => {
     autoSelectOpenDws = false;
 
     const mapped = (portList || [])
-      .map((p) => ({
-        portId: p.portId,
-        portName: p.portName || p.displayName || p.portId,
-        displayName: p.displayName || p.portName || '',
-        vendorId: p.vendorId || '',
-        productId: p.productId || '',
-        serialNumber: p.serialNumber || '',
-        isOpenDws: isOpenDwsPort(p),
-      }))
+      .map((p) => {
+        const openDws = isOpenDwsPort(p);
+        return {
+          portId: p.portId,
+          portName: p.portName || p.displayName || p.portId,
+          displayName: openDws ? 'OpenDWS-200' : (p.displayName || p.portName || ''),
+          vendorId: p.vendorId || '',
+          productId: p.productId || '',
+          serialNumber: p.serialNumber || '',
+          isOpenDws: openDws,
+        };
+      })
       .sort((a, b) => {
         if (a.isOpenDws !== b.isOpenDws) return a.isOpenDws ? -1 : 1;
         return String(a.portName).localeCompare(String(b.portName));

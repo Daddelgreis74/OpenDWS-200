@@ -735,9 +735,10 @@
         const badge = p.isOpenDws
           ? '<span class="badge badge-cyan">OpenDWS-200</span>'
           : '<span class="badge badge-muted">COM-Port</span>';
+        const title = p.isOpenDws ? `OpenDWS-200 (${p.portName})` : p.portName;
         div.innerHTML = `
           <div>
-            <div><strong>${p.portName}</strong></div>
+            <div><strong>${title}</strong></div>
             <div class="muted" style="font-size:11px">${p.displayName || ''} ${p.vendorId ? `(VID:${p.vendorId})` : ''}</div>
           </div>
           ${badge}
