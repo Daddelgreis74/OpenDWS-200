@@ -61,6 +61,36 @@ void gfx_draw_pill(
     uint8_t font_id
 );
 
+void gfx_draw_row_box(
+    uint16_t x,
+    uint16_t y,
+    uint16_t w,
+    uint16_t h,
+    uint8_t radius,
+    uint8_t pad_x,
+    const char *left_text,
+    const char *right_text,
+    uint16_t fg_left,
+    uint16_t fg_right,
+    uint16_t bg,
+    uint16_t border,
+    uint16_t outer_bg,
+    uint8_t border_w,
+    uint8_t font_id
+);
+
+void gfx_draw_vscrollbar(
+    uint16_t x,
+    uint16_t y,
+    uint16_t w,
+    uint16_t h,
+    uint16_t thumb_y_rel,
+    uint16_t thumb_h,
+    uint16_t track_col,
+    uint16_t thumb_col,
+    uint16_t outer_bg
+);
+
 void gfx_draw_power_bar(
     uint16_t x,
     uint16_t y,

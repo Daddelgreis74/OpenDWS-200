@@ -93,7 +93,7 @@ int main(void) {
     }
     assert(icon_red_amber > 1500u);
 
-    /* Verify interactive Settings Menu screen transition & rendering */
+    /* Verify interactive Settings Menu screen transition, dirty-tracking & scrolling */
     st.hst.state = HEATER_HEATING;
     st.hst.armed = 1u;
     st.hst.fault_mask = FAULT_NONE;
@@ -102,6 +102,35 @@ int main(void) {
     st.menu.editing = 1u;
     ui_draw_dynamic(&sst.snap, &inp, &st);
 
+    uint32_t menu_hash_a = 2166136261u;
+    non_black = 0u;
+    for (uint16_t y = 0u; y < LCD_HEIGHT; ++y) {
+        for (uint16_t x = 0u; x < LCD_WIDTH; ++x) {
+            uint16_t px = host_display_pixel(x, y);
+            if (px != 0u) non_black++;
+            menu_hash_a ^= px;
+            menu_hash_a *= 16777619u;
+        }
+    }
+    assert(non_black == (uint32_t)LCD_WIDTH * (uint32_t)LCD_HEIGHT);
+
+    /* Second idle frame in Settings Menu must remain pixel-identical */
+    ui_draw_dynamic(&sst.snap, &inp, &st);
+    uint32_t menu_hash_b = 2166136261u;
+    for (uint16_t y = 0u; y < LCD_HEIGHT; ++y) {
+        for (uint16_t x = 0u; x < LCD_WIDTH; ++x) {
+            menu_hash_b ^= host_display_pixel(x, y);
+            menu_hash_b *= 16777619u;
+        }
+    }
+    assert(menu_hash_a == menu_hash_b);
+
+    /* Scroll down and switch theme while inside Settings Menu */
+    st.menu.editing = 0u;
+    st.menu.cursor = MENU_ITEM_UI_THEME;
+    st.menu.scroll_top = 4u;
+    st.settings.ui_theme = (uint8_t)UI_THEME_NORDIC;
+    ui_draw_dynamic(&sst.snap, &inp, &st);
     non_black = 0u;
     for (uint16_t y = 0u; y < LCD_HEIGHT; ++y) {
         for (uint16_t x = 0u; x < LCD_WIDTH; ++x) {
@@ -109,6 +138,8 @@ int main(void) {
         }
     }
     assert(non_black == (uint32_t)LCD_WIDTH * (uint32_t)LCD_HEIGHT);
+    st.settings.ui_theme = (uint8_t)UI_THEME_AURORA;
+    st.menu.scroll_top = 0u;
 
     /* Verify clean exit back to main screen */
     st.menu.open = 0u;

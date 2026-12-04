@@ -2,6 +2,12 @@
 
 All notable releases of **OpenDWS-200** (Firmware + **OpenDWS-200 Studio**).
 
+## [v1.2.1] — Flicker-Free Settings Menu & Single-Pass Atomic UI Rendering
+- **Single-Pass Atomic Menu Rows & Scrollbar (`src/gfx.c`, `src/gfx.h`):** Added `gfx_draw_row_box()` and `gfx_draw_vscrollbar()`, which composite the rounded card background, border, anti-aliased left label, and right value (or scrollbar track + thumb) into the 2.5 KB SRAM strip buffer before each SPI blit — completely eliminating the 10 Hz erase-then-draw flash on the ST7789V TFT.
+- **Dirty-Tracked Settings Menu Updates (`src/ui.c`):** Added per-row, header, scrollbar, and button FNV-1a dirty tracking in `ui_draw_menu_dynamic()`. Idle frames in the Settings menu now perform zero row/scrollbar/button SPI writes, and scrolling or editing only re-blits the changed row(s) atomically.
+- **Eliminated 2-Pass Flicker on Fault & Pro Screens (`src/ui.c`):** Moved the static diagnostic chip frames and captions on `NO TIP!` and `BAD TIP!` into their `*_static()` functions, and switched the `PRO` layout's compact preset rows to dirty-tracked `gfx_draw_row_box()` rendering.
+- **Host UI Regression Test (`tests/test_ui.c`):** Added pixel-hash verification for idle Settings menu refreshes, scrolling, and live in-menu theme switching.
+
 ## [v1.2.0] — Modern Rounded Firmware UI, Vector Icons, Clean/Pro Layouts & 4 Color Themes
 - **4bpp Proportional Anti-Aliased Fonts & 13 Vector Icons (`src/font_aa.c`, `src/icons_aa.c`, `tools/gen_fonts.py`):** Replaced fixed-cell fonts and blocky rectangle icons with 5 tight-packed proportional 4bpp fonts (`10 px`, `12 px`, `16 px`, `23 px`, `52 px` hero digits with uniform digit advance) and 13 Lucide-style anti-aliased icons (`Flame`, `Check`, `USB`, `Iron`, `Moon`, `Bolt`, `Broken Tip`, `No Tip`, `Alert`, `Lift`, `Gear`, `Chart`).
 - **Anti-Aliased Rounded Chrome & Segmented Gradient Power Bar (`src/gfx.c`):** Added 4×4 subpixel-antialiased rounded cards, pill badges with icons, flicker-free aligned text boxes, a segmented multi-color gradient power bar with live Wattage readout, and refined sparkline/dual-graph curves — all streamed through the existing 2.5 KB SRAM tile buffer.

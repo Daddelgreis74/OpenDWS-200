@@ -408,6 +408,93 @@ void gfx_draw_pill(
     }
 }
 
+void gfx_draw_row_box(
+    uint16_t x,
+    uint16_t y,
+    uint16_t w,
+    uint16_t h,
+    uint8_t radius,
+    uint8_t pad_x,
+    const char *left_text,
+    const char *right_text,
+    uint16_t fg_left,
+    uint16_t fg_right,
+    uint16_t bg,
+    uint16_t border,
+    uint16_t outer_bg,
+    uint8_t border_w,
+    uint8_t font_id
+) {
+    if (w == 0u || h == 0u) return;
+    if (w > LCD_WIDTH) w = LCD_WIDTH;
+    if (radius > (uint8_t)(h / 2u)) radius = (uint8_t)(h / 2u);
+    if (radius > (uint8_t)(w / 2u)) radius = (uint8_t)(w / 2u);
+
+    uint16_t strip_rows = (uint16_t)(sizeof(g_tile_buf) / (sizeof(uint16_t) * w));
+    if (strip_rows == 0u) return;
+
+    uint8_t fh = font_aa_height(font_id);
+    int32_t ty = ((int32_t)h - (int32_t)fh) / 2;
+    int32_t left_x = (int32_t)pad_x;
+    uint16_t right_w = (right_text != NULL) ? font_aa_measure_text(font_id, right_text) : 0u;
+    int32_t right_x = (int32_t)w - (int32_t)pad_x - (int32_t)right_w;
+
+    for (uint16_t row0 = 0u; row0 < h; row0 = (uint16_t)(row0 + strip_rows)) {
+        uint16_t chunk_h = (uint16_t)(h - row0);
+        if (chunk_h > strip_rows) chunk_h = strip_rows;
+        for (uint16_t r = 0u; r < chunk_h; ++r) {
+            uint16_t gy = (uint16_t)(row0 + r);
+            uint32_t off = (uint32_t)r * w;
+            for (uint16_t c = 0u; c < w; ++c) {
+                g_tile_buf[off + c] = eval_round_rect_px(c, gy, w, h, radius, border_w, bg, border, outer_bg);
+            }
+        }
+        if (left_text != NULL && *left_text != '\0') {
+            blend_text_into_strip(w, row0, chunk_h, left_x, ty, left_text, fg_left, font_id);
+        }
+        if (right_text != NULL && *right_text != '\0') {
+            blend_text_into_strip(w, row0, chunk_h, right_x, ty, right_text, fg_right, font_id);
+        }
+        display_blit_rgb565(x, (uint16_t)(y + row0), w, chunk_h, g_tile_buf);
+    }
+}
+
+void gfx_draw_vscrollbar(
+    uint16_t x,
+    uint16_t y,
+    uint16_t w,
+    uint16_t h,
+    uint16_t thumb_y_rel,
+    uint16_t thumb_h,
+    uint16_t track_col,
+    uint16_t thumb_col,
+    uint16_t outer_bg
+) {
+    if (w == 0u || h == 0u) return;
+    if (w > 16u) w = 16u;
+    uint8_t r = (uint8_t)(w / 2u);
+    uint16_t strip_rows = (uint16_t)(sizeof(g_tile_buf) / (sizeof(uint16_t) * w));
+    if (strip_rows == 0u) return;
+
+    for (uint16_t row0 = 0u; row0 < h; row0 = (uint16_t)(row0 + strip_rows)) {
+        uint16_t chunk_h = (uint16_t)(h - row0);
+        if (chunk_h > strip_rows) chunk_h = strip_rows;
+        for (uint16_t rr = 0u; rr < chunk_h; ++rr) {
+            uint16_t gy = (uint16_t)(row0 + rr);
+            uint32_t off = (uint32_t)rr * w;
+            uint8_t in_thumb = (thumb_h > 0u && gy >= thumb_y_rel && gy < (uint16_t)(thumb_y_rel + thumb_h)) ? 1u : 0u;
+            for (uint16_t c = 0u; c < w; ++c) {
+                uint16_t px = eval_round_rect_px(c, gy, w, h, r, 0u, track_col, track_col, outer_bg);
+                if (in_thumb != 0u) {
+                    px = eval_round_rect_px(c, (uint16_t)(gy - thumb_y_rel), w, thumb_h, r, 0u, thumb_col, thumb_col, px);
+                }
+                g_tile_buf[off + c] = px;
+            }
+        }
+        display_blit_rgb565(x, (uint16_t)(y + row0), w, chunk_h, g_tile_buf);
+    }
+}
+
 void gfx_draw_power_bar(
     uint16_t x,
     uint16_t y,

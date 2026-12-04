@@ -126,6 +126,36 @@ static uint8_t g_rendered_layout = 0xFFu;
 static uint8_t g_rendered_preset_idx = 0xFEu;
 static uint16_t g_rendered_presets[3] = { 0u, 0u, 0u };
 
+/* Menu dirty-tracking: rows / header / scrollbar only re-blit when content changes */
+static uint32_t g_menu_row_sig[MENU_VISIBLE_ROWS];
+static uint32_t g_menu_hdr_sig = 0u;
+static uint32_t g_menu_btn_sig = 0u;
+static uint16_t g_menu_thumb_y = 0xFFFFu;
+
+static uint32_t sig_mix(uint32_t h, uint32_t v) {
+    h ^= v;
+    h *= 16777619u;
+    return h;
+}
+
+static uint32_t sig_str(uint32_t h, const char *s) {
+    if (s == NULL) return sig_mix(h, 0u);
+    while (*s != '\0') {
+        h = sig_mix(h, (uint8_t)*s);
+        s++;
+    }
+    return sig_mix(h, 0xFFu);
+}
+
+static void menu_invalidate_cache(void) {
+    for (uint32_t i = 0u; i < MENU_VISIBLE_ROWS; ++i) {
+        g_menu_row_sig[i] = 0u;
+    }
+    g_menu_hdr_sig = 0u;
+    g_menu_btn_sig = 0u;
+    g_menu_thumb_y = 0xFFFFu;
+}
+
 #define FAULT_BAD_TIP_MASK (FAULT_OVERCURRENT | FAULT_OVERLOAD | FAULT_OVERTEMP | FAULT_RUNAWAY)
 
 static const ui_palette_t *pick_palette(uint8_t theme_id) {
@@ -407,6 +437,7 @@ static void ui_draw_menu_static(const ui_palette_t *p) {
     draw_header_bar_static(p, "SETTINGS", ICON_GEAR_16);
     gfx_draw_round_rect(8u, 34u, 304u, 173u, 8u, p->card, p->border, p->bg, 1u);
     draw_bottom_bar_static(p);
+    menu_invalidate_cache();
 }
 
 static void ui_draw_graph_static(const ui_palette_t *p) {
@@ -463,6 +494,15 @@ static void ui_draw_notip_static(const ui_palette_t *p) {
     gfx_draw_icon(253u, 53u, ICON_NO_TIP_36, p->amber, p->card);
 
     gfx_draw_hline(22u, 104u, 276u, p->red);
+
+    /* Static diagnostic chip frames + captions (values updated flicker-free in dynamic) */
+    static const uint16_t cx[3] = { 22u, 116u, 210u };
+    static const char *const titles[3] = { "RAIL", "TC ADC", "ALARM" };
+    for (uint32_t i = 0u; i < 3u; ++i) {
+        gfx_draw_round_rect(cx[i], 114u, 88u, 38u, 6u, p->card, p->border, p->red_bg, 1u);
+        gfx_draw_text_box(cx[i], 117u, 88u, 12u, titles[i], p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
+    }
+
     gfx_draw_pill(22u, 162u, 276u, 30u, 15u, ICON_ALERT_12, "INSERT CARTRIDGE INTO HANDLE", p->amber, p->amber_bg, p->amber, p->red_bg, FONT_ID_TINY);
 
     draw_bottom_bar_static(p);
@@ -486,6 +526,15 @@ static void ui_draw_badtip_static(const ui_palette_t *p) {
     gfx_draw_icon(253u, 53u, ICON_BROKEN_TIP_36, p->amber, p->card);
 
     gfx_draw_hline(22u, 104u, 276u, p->red);
+
+    /* Static diagnostic chip frames + captions */
+    static const uint16_t cx[3] = { 22u, 116u, 210u };
+    static const char *const titles[3] = { "TEMP", "PEAK", "RAIL" };
+    for (uint32_t i = 0u; i < 3u; ++i) {
+        gfx_draw_round_rect(cx[i], 114u, 88u, 38u, 6u, p->card, p->border, p->red_bg, 1u);
+        gfx_draw_text_box(cx[i], 117u, 88u, 12u, titles[i], p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
+    }
+
     gfx_draw_pill(22u, 162u, 276u, 30u, 15u, ICON_ALERT_12, "REPLACE TIP TO RESET  |  OR CLR", p->amber, p->amber_bg, p->amber, p->red_bg, FONT_ID_TINY);
 
     draw_bottom_bar_static(p);
@@ -510,38 +559,56 @@ static void ui_draw_menu_dynamic(const ui_palette_t *p, const input_state_t *inp
     uint16_t st_fg, st_bg;
     icon_id_t st_icon;
     pick_state_style(p, h, &st_label, &st_fg, &st_bg, &st_icon);
+    (void)st_icon;
 
-    if (st->power_off_pending != 0u) {
-        gfx_draw_pill(96u, 5u, 94u, 18u, 9u, ICON_ALERT_12, "POWER OFF", p->red, p->red_bg, p->red, p->card, FONT_ID_TINY);
-    } else if ((h->fault_mask & FAULT_OPEN_TIP) != 0u) {
-        gfx_draw_pill(96u, 5u, 94u, 18u, 9u, ICON_ALERT_12, "NO TIP!", p->red, p->red_bg, p->red, p->card, FONT_ID_TINY);
-    } else {
-        size_t pos = 0u;
-        fmt_uint_pad(num, sizeof(num), (uint32_t)ui_display_temp_c(st), 1u, '0');
-        pos = fmt_append_str(line, pos, sizeof(line), num);
-        pos = fmt_append_str(line, pos, sizeof(line), FONT_DEG_CHAR "C ");
-        (void)fmt_append_str(line, pos, sizeof(line), st_label);
-        gfx_draw_pill(96u, 5u, 94u, 18u, 9u, ICON_NONE, line, st_fg, st_bg, st_fg, p->card, FONT_ID_TINY);
+    int16_t disp_c = ui_display_temp_c(st);
+    uint32_t hdr_sig = 2166136261u;
+    hdr_sig = sig_mix(hdr_sig, st->power_off_pending);
+    hdr_sig = sig_mix(hdr_sig, (uint32_t)(h->fault_mask & FAULT_OPEN_TIP));
+    hdr_sig = sig_mix(hdr_sig, (uint32_t)disp_c);
+    hdr_sig = sig_mix(hdr_sig, st_fg);
+    hdr_sig = sig_mix(hdr_sig, st->menu.cursor);
+    hdr_sig = sig_mix(hdr_sig, h->is_f245);
+    hdr_sig = sig_str(hdr_sig, st_label);
+    if (hdr_sig == 0u) hdr_sig = 1u;
+
+    if (hdr_sig != g_menu_hdr_sig) {
+        g_menu_hdr_sig = hdr_sig;
+        if (st->power_off_pending != 0u) {
+            gfx_draw_pill(96u, 5u, 94u, 18u, 9u, ICON_ALERT_12, "POWER OFF", p->red, p->red_bg, p->red, p->card, FONT_ID_TINY);
+        } else if ((h->fault_mask & FAULT_OPEN_TIP) != 0u) {
+            gfx_draw_pill(96u, 5u, 94u, 18u, 9u, ICON_ALERT_12, "NO TIP!", p->red, p->red_bg, p->red, p->card, FONT_ID_TINY);
+        } else {
+            size_t pos = 0u;
+            fmt_uint_pad(num, sizeof(num), (uint32_t)disp_c, 1u, '0');
+            pos = fmt_append_str(line, pos, sizeof(line), num);
+            pos = fmt_append_str(line, pos, sizeof(line), FONT_DEG_CHAR "C ");
+            (void)fmt_append_str(line, pos, sizeof(line), st_label);
+            gfx_draw_pill(96u, 5u, 94u, 18u, 9u, ICON_NONE, line, st_fg, st_bg, st_fg, p->card, FONT_ID_TINY);
+        }
+
+        size_t cp = 0u;
+        fmt_uint_pad(num, sizeof(num), (uint32_t)(st->menu.cursor + 1u), 2u, '0');
+        cp = fmt_append_str(line, cp, sizeof(line), num);
+        cp = fmt_append_str(line, cp, sizeof(line), "/");
+        fmt_uint_pad(num, sizeof(num), MENU_ITEM_COUNT, 2u, '0');
+        (void)fmt_append_str(line, cp, sizeof(line), num);
+        gfx_draw_text_box(194u, 8u, 38u, 12u, line, p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
+
+        uint16_t hc = h->is_f245 ? p->cyan : p->amber;
+        uint16_t hbg = h->is_f245 ? p->cyan_bg : p->amber_bg;
+        gfx_draw_pill(238u, 5u, 74u, 18u, 9u, ICON_IRON_12, h->is_f245 ? "F245" : "F210", hc, hbg, hc, p->card, FONT_ID_TINY);
     }
 
-    size_t cp = 0u;
-    fmt_uint_pad(num, sizeof(num), (uint32_t)(st->menu.cursor + 1u), 2u, '0');
-    cp = fmt_append_str(line, cp, sizeof(line), num);
-    cp = fmt_append_str(line, cp, sizeof(line), "/");
-    fmt_uint_pad(num, sizeof(num), MENU_ITEM_COUNT, 2u, '0');
-    (void)fmt_append_str(line, cp, sizeof(line), num);
-    gfx_draw_text_box(194u, 8u, 38u, 12u, line, p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
-
-    uint16_t hc = h->is_f245 ? p->cyan : p->amber;
-    uint16_t hbg = h->is_f245 ? p->cyan_bg : p->amber_bg;
-    gfx_draw_pill(238u, 5u, 74u, 18u, 9u, ICON_IRON_12, h->is_f245 ? "F245" : "F210", hc, hbg, hc, p->card, FONT_ID_TINY);
-
-    /* Visible 6 settings rows */
+    /* Visible 6 settings rows (single-pass atomic blit + dirty-tracked -> zero flicker) */
     for (uint32_t r = 0u; r < MENU_VISIBLE_ROWS; ++r) {
         uint8_t idx = (uint8_t)(st->menu.scroll_top + r);
         uint16_t row_y = (uint16_t)(40u + r * 27u);
         if (idx >= MENU_ITEM_COUNT) {
-            gfx_fill_rect(14u, row_y, 284u, 24u, p->card);
+            if (g_menu_row_sig[r] != 0xFFFFFFFFu) {
+                g_menu_row_sig[r] = 0xFFFFFFFFu;
+                gfx_fill_rect(14u, row_y, 284u, 24u, p->card);
+            }
             continue;
         }
 
@@ -556,6 +623,7 @@ static void ui_draw_menu_dynamic(const ui_palette_t *p, const input_state_t *inp
             fg_val = p->emerald;
         }
 
+        const char *lbl = menu_item_label((menu_item_t)idx, h->is_f245);
         char raw_val[24];
         menu_format_value((menu_item_t)idx, &st->settings, h->is_f245, st->save_toast_active, raw_val, sizeof(raw_val));
         char disp_val[30];
@@ -567,30 +635,50 @@ static void ui_draw_menu_dynamic(const ui_palette_t *p, const input_state_t *inp
             (void)fmt_append_str(disp_val, 0u, sizeof(disp_val), raw_val);
         }
 
-        gfx_draw_round_rect(14u, row_y, 284u, 23u, 6u, bg, bd, p->card, 1u);
-        gfx_draw_text_box(22u, (uint16_t)(row_y + 4u), 130u, 15u, menu_item_label((menu_item_t)idx, h->is_f245), fg_lbl, bg, FONT_ID_UI, GFX_ALIGN_LEFT);
-        gfx_draw_text_box(154u, (uint16_t)(row_y + 4u), 136u, 15u, disp_val, fg_val, bg, FONT_ID_UI, GFX_ALIGN_RIGHT);
+        uint32_t row_sig = 2166136261u;
+        row_sig = sig_mix(row_sig, idx);
+        row_sig = sig_mix(row_sig, (uint32_t)selected | ((uint32_t)editing << 1));
+        row_sig = sig_mix(row_sig, fg_val);
+        row_sig = sig_str(row_sig, lbl);
+        row_sig = sig_str(row_sig, disp_val);
+        if (row_sig == 0u || row_sig == 0xFFFFFFFFu) row_sig = 1u;
+
+        if (row_sig != g_menu_row_sig[r]) {
+            g_menu_row_sig[r] = row_sig;
+            gfx_draw_row_box(
+                14u, row_y, 284u, 23u, 6u, 8u,
+                lbl, disp_val,
+                fg_lbl, fg_val, bg, bd, p->card, 1u, FONT_ID_UI
+            );
+        }
     }
 
-    /* Slim right scrollbar */
+    /* Slim right scrollbar (single-pass atomic blit, only redrawn when scroll changes) */
     uint16_t track_y = 42u;
     uint16_t track_h = 156u;
-    gfx_draw_round_rect(303u, track_y, 4u, track_h, 2u, p->well, p->well, p->card, 0u);
     uint16_t thumb_h = (uint16_t)(((uint32_t)MENU_VISIBLE_ROWS * track_h) / MENU_ITEM_COUNT);
     if (thumb_h < 20u) thumb_h = 20u;
     uint16_t max_scroll = (uint16_t)(MENU_ITEM_COUNT - MENU_VISIBLE_ROWS);
-    uint16_t thumb_y = track_y;
+    uint16_t thumb_y_rel = 0u;
     if (max_scroll > 0u) {
-        thumb_y = (uint16_t)(track_y + ((uint32_t)st->menu.scroll_top * (uint32_t)(track_h - thumb_h)) / max_scroll);
+        thumb_y_rel = (uint16_t)(((uint32_t)st->menu.scroll_top * (uint32_t)(track_h - thumb_h)) / max_scroll);
     }
-    gfx_draw_round_rect(303u, thumb_y, 4u, thumb_h, 2u, p->cyan, p->cyan, p->well, 0u);
+    if (thumb_y_rel != g_menu_thumb_y) {
+        g_menu_thumb_y = thumb_y_rel;
+        gfx_draw_vscrollbar(303u, track_y, 4u, track_h, thumb_y_rel, thumb_h, p->well, p->cyan, p->card);
+    }
 
-    const char *const lbl_browse[5] = { "BACK", "UP", "OK", "DOWN", "EXIT" };
-    const char *const lbl_edit[5]   = { "DONE", "-",  "OK", "+",    "EXIT" };
-    const char *const *lbls = st->menu.editing ? lbl_edit : lbl_browse;
-    uint16_t acc_fg = st->menu.editing ? p->amber : p->emerald;
-    uint16_t acc_bg = st->menu.editing ? p->amber_bg : p->emerald_bg;
-    draw_bottom_buttons(p, inp, lbls, 2u, acc_fg, acc_bg);
+    uint32_t btn_sig = sig_mix(sig_mix(2166136261u, st->menu.editing), inp->held_mask);
+    if (btn_sig == 0u) btn_sig = 1u;
+    if (btn_sig != g_menu_btn_sig) {
+        g_menu_btn_sig = btn_sig;
+        const char *const lbl_browse[5] = { "BACK", "UP", "OK", "DOWN", "EXIT" };
+        const char *const lbl_edit[5]   = { "DONE", "-",  "OK", "+",    "EXIT" };
+        const char *const *lbls = st->menu.editing ? lbl_edit : lbl_browse;
+        uint16_t acc_fg = st->menu.editing ? p->amber : p->emerald;
+        uint16_t acc_bg = st->menu.editing ? p->amber_bg : p->emerald_bg;
+        draw_bottom_buttons(p, inp, lbls, 2u, acc_fg, acc_bg);
+    }
 }
 
 static void ui_draw_graph_dynamic(
@@ -692,26 +780,17 @@ static void ui_draw_notip_dynamic(
 
     draw_main_header_badges(p, st, "NO TIP!", p->red, p->red_bg, ICON_ALERT_12);
 
-    /* 3 clean diagnostic chips */
+    /* 3 clean diagnostic chip values (frames & titles drawn once in static) */
     static const uint16_t cx[3] = { 22u, 116u, 210u };
 
-    /* Chip 1: RAIL */
-    gfx_draw_round_rect(cx[0], 114u, 88u, 38u, 6u, p->card, p->border, p->red_bg, 1u);
-    gfx_draw_text_box(cx[0], 117u, 88u, 12u, "RAIL", p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
     size_t pos = append_fixed_1(line, 0u, sizeof(line), (int32_t)((h->rail_mv + 50u) / 100u), 1u);
     (void)fmt_append_str(line, pos, sizeof(line), " V");
-    gfx_draw_text_box(cx[0], 131u, 88u, 17u, line, p->emerald, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
+    gfx_draw_text_box((uint16_t)(cx[0] + 4u), 131u, 80u, 17u, line, p->emerald, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
 
-    /* Chip 2: TC ADC */
-    gfx_draw_round_rect(cx[1], 114u, 88u, 38u, 6u, p->card, p->border, p->red_bg, 1u);
-    gfx_draw_text_box(cx[1], 117u, 88u, 12u, "TC ADC", p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
     fmt_uint_pad(num, sizeof(num), snap->tip_avg, 1u, '0');
-    gfx_draw_text_box(cx[1], 131u, 88u, 17u, num, p->amber, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
+    gfx_draw_text_box((uint16_t)(cx[1] + 4u), 131u, 80u, 17u, num, p->amber, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
 
-    /* Chip 3: ALARM */
-    gfx_draw_round_rect(cx[2], 114u, 88u, 38u, 6u, p->card, p->border, p->red_bg, 1u);
-    gfx_draw_text_box(cx[2], 117u, 88u, 12u, "ALARM", p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
-    gfx_draw_text_box(cx[2], 131u, 88u, 17u, st->settings.buzzer_en ? "ON (0W)" : "OFF (0W)", p->text, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
+    gfx_draw_text_box((uint16_t)(cx[2] + 4u), 131u, 80u, 17u, st->settings.buzzer_en ? "ON (0W)" : "OFF (0W)", p->text, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
 
     const char *const btn_lbl[5] = { "CLR", "-5" FONT_DEG_CHAR, "GRAPH", "+5" FONT_DEG_CHAR, "MENU" };
     draw_bottom_buttons(p, inp, btn_lbl, 0u, p->red, p->red_bg);
@@ -740,30 +819,21 @@ static void ui_draw_badtip_dynamic(
     }
     gfx_draw_text_box(78u, 74u, 162u, 16u, cause, p->text, p->red_bg, FONT_ID_TINY, GFX_ALIGN_LEFT);
 
-    /* 3 clean diagnostic chips */
+    /* 3 clean diagnostic chip values (frames & titles drawn once in static) */
     static const uint16_t cx[3] = { 22u, 116u, 210u };
 
-    /* Chip 1: TEMP */
-    gfx_draw_round_rect(cx[0], 114u, 88u, 38u, 6u, p->card, p->border, p->red_bg, 1u);
-    gfx_draw_text_box(cx[0], 117u, 88u, 12u, "TEMP", p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
     fmt_uint_pad(num, sizeof(num), (uint32_t)ui_display_temp_c(st), 1u, '0');
     size_t pos = fmt_append_str(line, 0u, sizeof(line), num);
     (void)fmt_append_str(line, pos, sizeof(line), FONT_DEG_CHAR "C");
-    gfx_draw_text_box(cx[0], 131u, 88u, 17u, line, p->text, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
+    gfx_draw_text_box((uint16_t)(cx[0] + 4u), 131u, 80u, 17u, line, p->text, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
 
-    /* Chip 2: PEAK */
-    gfx_draw_round_rect(cx[1], 114u, 88u, 38u, 6u, p->card, p->border, p->red_bg, 1u);
-    gfx_draw_text_box(cx[1], 117u, 88u, 12u, "PEAK", p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
     pos = append_ma_as_amps(line, 0u, sizeof(line), h->cur_peak_ma, 0u);
     (void)fmt_append_str(line, pos, sizeof(line), " A");
-    gfx_draw_text_box(cx[1], 131u, 88u, 17u, line, p->amber, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
+    gfx_draw_text_box((uint16_t)(cx[1] + 4u), 131u, 80u, 17u, line, p->amber, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
 
-    /* Chip 3: RAIL */
-    gfx_draw_round_rect(cx[2], 114u, 88u, 38u, 6u, p->card, p->border, p->red_bg, 1u);
-    gfx_draw_text_box(cx[2], 117u, 88u, 12u, "RAIL", p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
     pos = append_fixed_1(line, 0u, sizeof(line), (int32_t)((h->rail_mv + 50u) / 100u), 1u);
     (void)fmt_append_str(line, pos, sizeof(line), " V");
-    gfx_draw_text_box(cx[2], 131u, 88u, 17u, line, p->emerald, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
+    gfx_draw_text_box((uint16_t)(cx[2] + 4u), 131u, 80u, 17u, line, p->emerald, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
 
     const char *const btn_lbl[5] = { "CLR", "-5" FONT_DEG_CHAR, "GRAPH", "+5" FONT_DEG_CHAR, "MENU" };
     draw_bottom_buttons(p, inp, btn_lbl, 0u, p->red, p->red_bg);
@@ -1103,25 +1173,36 @@ static void ui_draw_main_pro_dynamic(
         p->cyan_bg, p->border, p->well
     );
 
-    /* Bottom-right Compact Presets */
+    /* Bottom-right Compact Presets (single-pass atomic blit + dirty-tracked -> zero flicker) */
     gfx_draw_text_box(262u, 141u, 42u, 12u, h->is_f245 ? "F245" : "F210", h->is_f245 ? p->cyan : p->amber, p->card, FONT_ID_TINY, GFX_ALIGN_RIGHT);
+    uint8_t presets_dirty = (g_rendered_preset_idx != st->active_preset) ? 1u : 0u;
     for (uint32_t i = 0u; i < 3u; ++i) {
-        uint16_t ry = (uint16_t)(156u + i * 16u);
-        uint8_t active = (st->active_preset == i) ? 1u : 0u;
-        uint16_t row_bg = active ? p->cyan_bg : p->card;
-        if (active != 0u) {
-            gfx_draw_round_rect(186u, ry, 120u, 15u, 4u, p->cyan_bg, p->cyan, p->card, 1u);
-        } else {
-            gfx_fill_rect(186u, ry, 120u, 15u, p->card);
+        if (g_rendered_presets[i] != st->presets_c[i]) {
+            presets_dirty = 1u;
         }
-        char ch_lbl[4] = { 'C', 'H', (char)('1' + i), '\0' };
-        gfx_draw_text_box(192u, (uint16_t)(ry + 1u), 36u, 12u, ch_lbl, active ? p->cyan : p->muted, row_bg, FONT_ID_TINY, GFX_ALIGN_LEFT);
+    }
+    if (presets_dirty != 0u) {
+        for (uint32_t i = 0u; i < 3u; ++i) {
+            uint16_t ry = (uint16_t)(156u + i * 16u);
+            uint8_t active = (st->active_preset == i) ? 1u : 0u;
+            char ch_lbl[4] = { 'C', 'H', (char)('1' + i), '\0' };
 
-        pos = 0u;
-        fmt_uint_pad(num, sizeof(num), st->presets_c[i], 1u, '0');
-        pos = fmt_append_str(line, pos, sizeof(line), num);
-        (void)fmt_append_str(line, pos, sizeof(line), FONT_DEG_CHAR "C");
-        gfx_draw_text_box(246u, (uint16_t)(ry + 1u), 54u, 12u, line, p->text, row_bg, FONT_ID_TINY, GFX_ALIGN_RIGHT);
+            pos = 0u;
+            fmt_uint_pad(num, sizeof(num), st->presets_c[i], 1u, '0');
+            pos = fmt_append_str(line, pos, sizeof(line), num);
+            (void)fmt_append_str(line, pos, sizeof(line), FONT_DEG_CHAR "C");
+
+            gfx_draw_row_box(
+                186u, ry, 120u, 15u, active ? 4u : 0u, 6u,
+                ch_lbl, line,
+                active ? p->cyan : p->muted, p->text,
+                active ? p->cyan_bg : p->card,
+                active ? p->cyan : p->card,
+                p->card, active ? 1u : 0u, FONT_ID_TINY
+            );
+            g_rendered_presets[i] = st->presets_c[i];
+        }
+        g_rendered_preset_idx = st->active_preset;
     }
 
     uint16_t non_settle = h->fault_mask & (uint16_t)~FAULT_SETTLING;
