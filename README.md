@@ -6,16 +6,20 @@
 Alternative **open-source bare-metal firmware** and **PC Studio companion app** for the **FNIRSI DWS-200** 200 W precision soldering station (MCU: Artery `AT32F415RCT7`, ARM Cortex-M4 without hardware FPU, `144 MHz`).
 
 > [!IMPORTANT]
-> **Final Release `v1.0.0` — Closed-Loop PID Control, 3-Point Calibration & OpenDWS-200 Studio**
+> **Release `v1.2.0` — Modern Rounded 4bpp UI, Vector Icons, `CLEAN` / `PRO` Layouts & 4 Color Themes**
 > On power-up, if the iron rests in the stand (`PB5 = LOW`) with a cartridge inserted, the station automatically enters **full-screen Standby (`100 °C` preheat + auto-off countdown)** and waits until you pick up the handle. If no cartridge is inserted (`PC0 > 4000`), a graphical **`NO TIP! / KEINE SPITZE!`** warning appears with a periodic alarm beep (`1.5 s`) while heating stays strictly locked out. Pressing the **power button (`PB0`/`PB1`)** saves modified settings to Flash and powers off cleanly.
 
 ---
 
-## 📸 UI Preview (Screenshots)
+## 📸 UI Preview (Real Firmware Screenshots — `v1.2.0`)
 
-| Full-Screen Standby (`100 °C` & Auto-Off) | Active Heating (`F245 PID`) |
+| Active Heating (`CLEAN` Mode · Aurora Dark) | Full Telemetry (`PRO` Mode · Ready) |
 | :---: | :---: |
-| ![Standby Screen](docs/screenshots/01_standby_f245.png) | ![Active Heating](docs/screenshots/02_heating_f245.png) |
+| ![Active Heating Clean Mode](docs/screenshots/02_heating_f245.png) | ![Pro Telemetry Layout](docs/screenshots/07_pro_layout_f245.png) |
+
+| Full-Screen Standby (`100 °C` & Auto-Off) | Selectable Daylight Theme (`Nordic Ice`) |
+| :---: | :---: |
+| ![Standby Screen](docs/screenshots/01_standby_f245.png) | ![Nordic Ice Theme](docs/screenshots/08_nordic_ice_theme.png) |
 
 | Live Temperature & Power Graph (`GRAPH`) | On-Screen Settings Menu (`PB4`) |
 | :---: | :---: |
@@ -27,7 +31,7 @@ Alternative **open-source bare-metal firmware** and **PC Studio companion app** 
 
 ---
 
-## 🌟 Features (`v1.0.0`)
+## 🌟 Features (`v1.2.0`)
 
 - **⚡ Auto-Stand (`PB5`), Full-Screen Standby & Auto-Off Protection:**
   - **Boot-Safe Standby & Preheat:** Powering on with the iron in the stand (`PB5 = LOW`) runs a `455 µs` short-circuit probe pulse, preheats to `100 °C`, and shows the calm full-screen standby view (`Standby Screen` can be toggled in the menu). Lifting the handle (`PB5: LOW→HIGH`) engages the full target temperature; booting outside the stand remains safely disabled at `0 W`.
@@ -36,10 +40,12 @@ Alternative **open-source bare-metal firmware** and **PC Studio companion app** 
   - **Graphical `NO TIP!` Warning:** Displays immediately when the thermocouple reads open (`FAULT_OPEN_TIP`, `PC0 > 4000`) with a repeating `1.5 s` alarm beep.
   - **Soft-Power Latch (`PB0`/`PB1`):** Persists settings automatically to internal Flash (`0x0803F800`) and drops `PB1 = LOW` on shutdown.
 
-- **🖥️ Flicker-Free Aurora-Dark UI (`320 × 240`, ST7789V) & Smoothed Readout:**
-  - **Flicker-Free Rendering & Calm Display Filter:** Single-pass strip rendering (`gfx_draw_badge` / sparkline / dual graph) at `10 Hz`. An adaptive smoothing filter with `±0.7 °C` hysteresis displays rock-steady rounded whole `°C` digits (while PID, live graph, and CSV logger keep full `0.1 °C` precision).
+- **🖥️ Modern 4bpp Rounded UI (`320 × 240`, ST7789V), `CLEAN`/`PRO` Layouts & 4 Color Themes:**
+  - **4bpp Anti-Aliased Proportional Fonts & Vector Icons:** 5 tight-packed proportional Sans-Serif sizes (up to `52 px` hero digits with monospace digit advance) plus 13 Lucide-style anti-aliased vector icons, 4×4 subpixel-antialiased rounded cards & pill badges, and a segmented gradient power bar with live Wattage readout — all streamed through the existing `2.5 KB` SRAM tile buffer.
+  - **Switchable Layouts & 4 Persistent Themes:** Choose **`UI Layout`** (`CLEAN` large preset cards + wattage focus vs. `PRO` full telemetry + live sparkline) and **`Color Theme`** (`AURORA DARK`, `OLED BLACK`, `AMBER LAB`, `NORDIC ICE`) with live menu preview and Flash persistence.
+  - **Flicker-Free Rendering & Calm Display Filter:** Single-pass strip rendering at `10 Hz` with an adaptive smoothing filter (`±0.7 °C` hysteresis) for rock-steady rounded whole `°C` digits (while PID, live graph, and CSV logger keep full `0.1 °C` precision).
   - **Dual Temperature & Power Graph (`GRAPH`):** Toggle via `MODE/OK` (`PD2`) to plot live tip temperature (`0..480 °C`), output duty (`0..100 %`), and target setpoint (`-- SET`).
-  - **On-Screen Settings Menu (`PB4`):** Sleep Temp (`OFF` / `50–250 °C`, default `100 °C`), Auto Stand `ON/OFF`, **Standby Screen `ON/OFF`**, **Auto Off (`OFF` / `5–60 min`, default `10 min`)**, Presets `CH1..3`, **3-Point Calibration (`Cal 150 / 250 / 350` per `F245` / `F210`)**, Backlight (`10–100 %`), Buzzer `ON/OFF`, USB Stream `ON/OFF`, and `Save to Flash`.
+  - **On-Screen Settings Menu (`PB4`):** Sleep Temp (`OFF` / `50–250 °C`, default `100 °C`), Auto Stand `ON/OFF`, **Standby Screen `ON/OFF`**, **Auto Off (`OFF` / `5–60 min`, default `10 min`)**, Presets `CH1..3`, **3-Point Calibration (`Cal 150 / 250 / 350` per `F245` / `F210`)**, Backlight (`10–100 %`), **UI Layout (`CLEAN`/`PRO`)**, **Color Theme**, Buzzer `ON/OFF`, USB Stream `ON/OFF`, and `Save to Flash`.
 
 ### Button Controls (Left to Right)
 
