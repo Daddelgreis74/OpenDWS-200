@@ -2,6 +2,11 @@
 
 All notable releases of **OpenDWS-200** (Firmware + **OpenDWS-200 Studio**).
 
+## [v1.2.0] — Modern Rounded Firmware UI, Vector Icons, Clean/Pro Layouts & 4 Color Themes
+- **4bpp Proportional Anti-Aliased Fonts & 13 Vector Icons (`src/font_aa.c`, `src/icons_aa.c`, `tools/gen_fonts.py`):** Replaced fixed-cell fonts and blocky rectangle icons with 5 tight-packed proportional 4bpp fonts (`10 px`, `12 px`, `16 px`, `23 px`, `52 px` hero digits with uniform digit advance) and 13 Lucide-style anti-aliased icons (`Flame`, `Check`, `USB`, `Iron`, `Moon`, `Bolt`, `Broken Tip`, `No Tip`, `Alert`, `Lift`, `Gear`, `Chart`).
+- **Anti-Aliased Rounded Chrome & Segmented Gradient Power Bar (`src/gfx.c`):** Added 4×4 subpixel-antialiased rounded cards, pill badges with icons, flicker-free aligned text boxes, a segmented multi-color gradient power bar with live Wattage readout, and refined sparkline/dual-graph curves — all streamed through the existing 2.5 KB SRAM tile buffer.
+- **Switchable `CLEAN` / `PRO` Main Layouts & 4 Persistent Color Themes (`src/ui.c`, `src/menu.c`, `src/settings.c`):** Added `UI Layout` (`CLEAN` large preset cards + wattage focus vs. `PRO` full telemetry + live sparkline) and `Color Theme` (`AURORA DARK`, `OLED BLACK`, `AMBER LAB`, `NORDIC ICE`) with live menu preview and backwards-compatible Flash persistence (preserves existing v1.1.x calibration & presets).
+
 ## [v1.1.3] — Fast Windows Registry COM Port Detection & Header Port Selector
 - **Fast Windows Registry COM Detection (`pc-app/src/serial_ports.js`):** Queries `HKLM\HARDWARE\DEVICEMAP\SERIALCOMM` and `HKLM\SYSTEM\CurrentControlSet\Enum\USB` (`VID_2E3C` / `PID_5740`) via `reg.exe` (~50–75 ms) with numerical port sorting (`COM2`, `COM4`, `COM10`) and a `10 s` PowerShell fallback for slower PCs and Windows tablets.
 - **Reliable Tablet/Hub Matching & Bootloader Guard (`pc-app/src/main.js`):** Matches OpenDWS-200 ports in `select-serial-port` using both hex/decimal VID/PID and Registry `PortName` lookup, supports direct `preferredPort` selection (`AUTO` or `COMx`), and guards `detectBootloaderVolume()` against concurrent scans (`10 s` timeout).
