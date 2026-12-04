@@ -15,6 +15,8 @@ int main(void) {
     assert(s.sleep_en == 1u);
     assert(s.standby_screen_en == 1u);
     assert(s.auto_off_min == 10u);
+    assert(s.ui_theme == (uint8_t)UI_THEME_AURORA);
+    assert(s.ui_layout == (uint8_t)UI_LAYOUT_CLEAN);
     assert(s.backlight_pct == 80u);
     assert(settings_validate(&s) == 1);
 
@@ -31,6 +33,8 @@ int main(void) {
     s.stream_interval_ms = 250u;
     s.standby_screen_en = 0u;
     s.auto_off_min = 15u;
+    s.ui_theme = (uint8_t)UI_THEME_AMBER;
+    s.ui_layout = (uint8_t)UI_LAYOUT_PRO;
     settings_finalize(&s);
     assert(settings_validate(&s) == 1);
 
@@ -46,6 +50,8 @@ int main(void) {
     assert(loaded.stream_interval_ms == 250u);
     assert(loaded.standby_screen_en == 0u);
     assert(loaded.auto_off_min == 15u);
+    assert(loaded.ui_theme == (uint8_t)UI_THEME_AMBER);
+    assert(loaded.ui_layout == (uint8_t)UI_LAYOUT_PRO);
 
     assert(settings_save_flash(&s) == 1);
     assert(settings_matches_flash(&s) == 1);

@@ -17,10 +17,12 @@ typedef enum {
     MENU_ITEM_CAL_250     = 8,
     MENU_ITEM_CAL_350     = 9,
     MENU_ITEM_BACKLIGHT   = 10,
-    MENU_ITEM_BUZZER      = 11,
-    MENU_ITEM_STREAM      = 12,
-    MENU_ITEM_SAVE        = 13,
-    MENU_ITEM_COUNT       = 14
+    MENU_ITEM_UI_LAYOUT   = 11,
+    MENU_ITEM_UI_THEME    = 12,
+    MENU_ITEM_BUZZER      = 13,
+    MENU_ITEM_STREAM      = 14,
+    MENU_ITEM_SAVE        = 15,
+    MENU_ITEM_COUNT       = 16
 } menu_item_t;
 
 #define MENU_VISIBLE_ROWS 6u

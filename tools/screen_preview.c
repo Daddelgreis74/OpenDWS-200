@@ -273,5 +273,38 @@ int main(void) {
     snprintf(path, sizeof(path), "%s/06_bad_tip_fault.ppm", SCREEN_PREVIEW_DIR);
     if (host_display_write_ppm(path) != 0) return 1;
 
+    /* Screen 7: PRO Telemetry Layout (Ready @ 350 C, Aurora Dark) */
+    display_init();
+    populate_sample_trace(&st, 2360u, 2240u, 1779u, 25u, 350u);
+    inp.held_mask = 0u;
+    ui_st.graph_mode = 0u;
+    ui_st.menu.open = 0u;
+    ui_st.hst.state = HEATER_HEATING;
+    ui_st.hst.armed = 1u;
+    ui_st.hst.in_stand = 0u;
+    ui_st.hst.fault_mask = FAULT_NONE;
+    ui_st.hst.target_c = 350u;
+    ui_st.hst.active_target_c = 350u;
+    ui_st.hst.tip_deci_c = 3500;
+    ui_st.hst.cur_ma = 2650;
+    ui_st.hst.cur_peak_ma = 7420;
+    ui_st.hst.duty_pct = 32u;
+    ui_st.active_preset = 2u;
+    settings_defaults(&ui_st.settings);
+    ui_st.settings.ui_layout = (uint8_t)UI_LAYOUT_PRO;
+    ui_draw_static();
+    ui_draw_dynamic(&st.snap, &inp, &ui_st);
+    snprintf(path, sizeof(path), "%s/07_pro_layout_f245.ppm", SCREEN_PREVIEW_DIR);
+    if (host_display_write_ppm(path) != 0) return 1;
+
+    /* Screen 8: Nordic Ice Daylight Theme (Clean Layout) */
+    display_init();
+    ui_st.settings.ui_layout = (uint8_t)UI_LAYOUT_CLEAN;
+    ui_st.settings.ui_theme = (uint8_t)UI_THEME_NORDIC;
+    ui_draw_static();
+    ui_draw_dynamic(&st.snap, &inp, &ui_st);
+    snprintf(path, sizeof(path), "%s/08_nordic_ice_theme.ppm", SCREEN_PREVIEW_DIR);
+    if (host_display_write_ppm(path) != 0) return 1;
+
     return 0;
 }

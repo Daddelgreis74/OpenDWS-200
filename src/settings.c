@@ -51,6 +51,9 @@ void settings_defaults(opendws_settings_t *out) {
     out->stream_enabled = 0u;
     out->standby_screen_en = 1u;
     out->auto_off_min = AUTO_OFF_DEFAULT_MIN;
+    out->ui_theme = (uint8_t)UI_THEME_AURORA;
+    out->ui_layout = (uint8_t)UI_LAYOUT_CLEAN;
+    out->reserved = 0u;
     settings_finalize(out);
 }
 
@@ -81,9 +84,13 @@ void settings_finalize(opendws_settings_t *s) {
     if (s->auto_off_min > AUTO_OFF_MAX_MIN) {
         s->auto_off_min = AUTO_OFF_MAX_MIN;
     }
-    s->reserved[0] = 0u;
-    s->reserved[1] = 0u;
-    s->reserved[2] = 0u;
+    if (s->ui_theme >= (uint8_t)UI_THEME_COUNT) {
+        s->ui_theme = (uint8_t)UI_THEME_AURORA;
+    }
+    if (s->ui_layout >= (uint8_t)UI_LAYOUT_COUNT) {
+        s->ui_layout = (uint8_t)UI_LAYOUT_CLEAN;
+    }
+    s->reserved = 0u;
     s->crc32 = settings_crc32(s, offsetof(opendws_settings_t, crc32));
 }
 
@@ -123,6 +130,9 @@ int settings_validate(const opendws_settings_t *s) {
         return 0;
     }
     if (s->auto_off_min > AUTO_OFF_MAX_MIN) {
+        return 0;
+    }
+    if (s->ui_theme >= (uint8_t)UI_THEME_COUNT || s->ui_layout >= (uint8_t)UI_LAYOUT_COUNT) {
         return 0;
     }
     uint32_t expected = settings_crc32(s, offsetof(opendws_settings_t, crc32));

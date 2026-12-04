@@ -5,6 +5,24 @@
 #define FONT_DEG_CHAR "\x7F"
 #define FONT_DEG_CODE 0x7Fu
 
-uint8_t font_aa_advance(uint8_t scale);
-uint8_t font_aa_height(uint8_t scale);
-const uint8_t *font_aa_glyph(uint8_t scale, char ch, uint8_t *out_w, uint8_t *out_h);
+typedef enum {
+    FONT_ID_TINY  = 1, /* 10px proportional bold UI / pills / captions */
+    FONT_ID_UI    = 2, /* 12px proportional bold menu / subtitles */
+    FONT_ID_MED   = 3, /* 16px proportional bold presets / watt / values */
+    FONT_ID_TITLE = 4, /* 23px Bahnschrift SemiBold titles & hero unit */
+    FONT_ID_HERO  = 5  /* 52px Bahnschrift SemiBold hero temperature */
+} font_id_t;
+
+typedef struct {
+    uint16_t offset;
+    uint8_t  w;
+    uint8_t  h;
+    int8_t   x_off;
+    int8_t   y_off;
+    uint8_t  advance;
+} font_aa_glyph_t;
+
+uint8_t font_aa_height(uint8_t font_id);
+uint8_t font_aa_advance(uint8_t font_id);
+uint16_t font_aa_measure_text(uint8_t font_id, const char *str);
+const uint8_t *font_aa_get_glyph(uint8_t font_id, char ch, font_aa_glyph_t *out_meta);

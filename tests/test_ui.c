@@ -168,6 +168,21 @@ int main(void) {
     }
     assert(non_black == (uint32_t)LCD_WIDTH * (uint32_t)LCD_HEIGHT);
 
+    /* Verify PRO layout and all 4 selectable color themes render cleanly */
+    st.hst.state = HEATER_HEATING;
+    st.hst.armed = 1u;
+    st.hst.fault_mask = FAULT_NONE;
+    st.settings.standby_screen_en = 0u;
+    for (uint8_t th = 0u; th < (uint8_t)UI_THEME_COUNT; ++th) {
+        st.settings.ui_theme = th;
+        st.settings.ui_layout = (uint8_t)UI_LAYOUT_CLEAN;
+        ui_draw_dynamic(&sst.snap, &inp, &st);
+        st.settings.ui_layout = (uint8_t)UI_LAYOUT_PRO;
+        ui_draw_dynamic(&sst.snap, &inp, &st);
+    }
+    st.settings.ui_theme = (uint8_t)UI_THEME_AURORA;
+    st.settings.ui_layout = (uint8_t)UI_LAYOUT_CLEAN;
+
     /* Verify display temperature smoothing + hysteresis filter eliminates flicker */
     ui_temp_filter_t tf;
     ui_temp_filter_init(&tf);

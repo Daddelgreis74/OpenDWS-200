@@ -6,6 +6,20 @@
 #define SETTINGS_MAGIC   0x5357444Fu /* "ODWS" */
 #define SETTINGS_VERSION 6u
 
+typedef enum {
+    UI_THEME_AURORA = 0,
+    UI_THEME_OLED   = 1,
+    UI_THEME_AMBER  = 2,
+    UI_THEME_NORDIC = 3,
+    UI_THEME_COUNT  = 4
+} ui_theme_t;
+
+typedef enum {
+    UI_LAYOUT_CLEAN = 0,
+    UI_LAYOUT_PRO   = 1,
+    UI_LAYOUT_COUNT = 2
+} ui_layout_t;
+
 typedef struct {
     uint32_t magic;
     uint16_t version;
@@ -22,7 +36,9 @@ typedef struct {
     uint8_t  stream_enabled;
     uint8_t  standby_screen_en;
     uint8_t  auto_off_min;
-    uint8_t  reserved[3];
+    uint8_t  ui_theme;
+    uint8_t  ui_layout;
+    uint8_t  reserved;
     uint32_t crc32;
 } opendws_settings_t;
 

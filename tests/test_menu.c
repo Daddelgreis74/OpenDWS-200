@@ -143,6 +143,34 @@ int main(void) {
     assert((act & MENU_ACT_CHANGED_BL) != 0u && s.backlight_pct == 100u);
     act = menu_handle_key(&m, KEY_BIT_PC12, &s, 1u);
     assert(s.backlight_pct == 90u);
+    (void)menu_handle_key(&m, KEY_BIT_PD2, &s, 1u); /* exit Backlight edit */
+
+    /* UI Layout toggle (CLEAN <-> PRO) */
+    (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
+    assert(m.cursor == MENU_ITEM_UI_LAYOUT);
+    assert(strcmp(menu_item_label(MENU_ITEM_UI_LAYOUT, 1u), "UI Layout") == 0);
+    menu_format_value(MENU_ITEM_UI_LAYOUT, &s, 1u, 0u, val, sizeof(val));
+    assert(strcmp(val, "CLEAN") == 0);
+    (void)menu_handle_key(&m, KEY_BIT_PD2, &s, 1u);
+    assert(s.ui_layout == (uint8_t)UI_LAYOUT_PRO && m.editing == 0u);
+    menu_format_value(MENU_ITEM_UI_LAYOUT, &s, 1u, 0u, val, sizeof(val));
+    assert(strcmp(val, "PRO") == 0);
+
+    /* Color Theme cycling (AURORA -> OLED -> AMBER -> NORDIC -> AURORA) */
+    (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
+    assert(m.cursor == MENU_ITEM_UI_THEME);
+    assert(strcmp(menu_item_label(MENU_ITEM_UI_THEME, 1u), "Color Theme") == 0);
+    (void)menu_handle_key(&m, KEY_BIT_PD2, &s, 1u); /* enter edit */
+    (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
+    assert(s.ui_theme == (uint8_t)UI_THEME_OLED);
+    (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
+    assert(s.ui_theme == (uint8_t)UI_THEME_AMBER);
+    (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
+    assert(s.ui_theme == (uint8_t)UI_THEME_NORDIC);
+    menu_format_value(MENU_ITEM_UI_THEME, &s, 1u, 0u, val, sizeof(val));
+    assert(strcmp(val, "NORDIC ICE") == 0);
+    (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
+    assert(s.ui_theme == (uint8_t)UI_THEME_AURORA);
 
     /* PB4 exits menu cleanly regardless of edit state */
     (void)menu_handle_key(&m, KEY_BIT_PB4, &s, 1u);

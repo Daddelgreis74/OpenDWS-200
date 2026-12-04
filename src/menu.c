@@ -99,6 +99,18 @@ static uint32_t adjust_item(menu_item_t item, opendws_settings_t *s, uint8_t is_
         s->backlight_pct = (uint8_t)bl;
         return MENU_ACT_CHANGED_BL;
     }
+    case MENU_ITEM_UI_LAYOUT:
+        s->ui_layout = (s->ui_layout == (uint8_t)UI_LAYOUT_CLEAN)
+                           ? (uint8_t)UI_LAYOUT_PRO
+                           : (uint8_t)UI_LAYOUT_CLEAN;
+        return MENU_ACT_NONE;
+    case MENU_ITEM_UI_THEME: {
+        int32_t next = (int32_t)s->ui_theme + (int32_t)dir;
+        if (next < 0) next = (int32_t)UI_THEME_COUNT - 1;
+        if (next >= (int32_t)UI_THEME_COUNT) next = 0;
+        s->ui_theme = (uint8_t)next;
+        return MENU_ACT_NONE;
+    }
     case MENU_ITEM_BUZZER:
         s->buzzer_en = s->buzzer_en ? 0u : 1u;
         return MENU_ACT_NONE;
@@ -157,6 +169,7 @@ uint32_t menu_handle_key(
             return MENU_ACT_SAVE_FLASH | MENU_ACT_BEEP_OK;
         }
         if (item == MENU_ITEM_SLEEP_EN || item == MENU_ITEM_STANDBY_SCR ||
+            item == MENU_ITEM_UI_LAYOUT ||
             item == MENU_ITEM_BUZZER || item == MENU_ITEM_STREAM) {
             m->editing = 0u;
             return adjust_item(item, s, is_f245, 1) | MENU_ACT_BEEP_OK;
@@ -205,6 +218,8 @@ const char *menu_item_label(menu_item_t item, uint8_t is_f245) {
     case MENU_ITEM_CAL_250:    return is_f245 ? "Cal 250 (F245)" : "Cal 250 (F210)";
     case MENU_ITEM_CAL_350:    return is_f245 ? "Cal 350 (F245)" : "Cal 350 (F210)";
     case MENU_ITEM_BACKLIGHT:  return "Backlight";
+    case MENU_ITEM_UI_LAYOUT:  return "UI Layout";
+    case MENU_ITEM_UI_THEME:   return "Color Theme";
     case MENU_ITEM_BUZZER:     return "Buzzer";
     case MENU_ITEM_STREAM:     return "USB Stream";
     case MENU_ITEM_SAVE:       return "Save to Flash";
@@ -276,6 +291,18 @@ void menu_format_value(
         fmt_uint_pad(num, sizeof(num), s->backlight_pct, 1u, '0');
         p = fmt_append_str(buf, p, cap, num);
         (void)fmt_append_str(buf, p, cap, " %");
+        break;
+    case MENU_ITEM_UI_LAYOUT:
+        (void)fmt_append_str(buf, p, cap, (s->ui_layout == (uint8_t)UI_LAYOUT_PRO) ? "PRO" : "CLEAN");
+        break;
+    case MENU_ITEM_UI_THEME:
+        switch ((ui_theme_t)s->ui_theme) {
+        case UI_THEME_OLED:   (void)fmt_append_str(buf, p, cap, "OLED BLACK"); break;
+        case UI_THEME_AMBER:  (void)fmt_append_str(buf, p, cap, "AMBER LAB"); break;
+        case UI_THEME_NORDIC: (void)fmt_append_str(buf, p, cap, "NORDIC ICE"); break;
+        case UI_THEME_AURORA:
+        default:              (void)fmt_append_str(buf, p, cap, "AURORA DARK"); break;
+        }
         break;
     case MENU_ITEM_BUZZER:
         (void)fmt_append_str(buf, p, cap, s->buzzer_en ? "ON" : "OFF");
