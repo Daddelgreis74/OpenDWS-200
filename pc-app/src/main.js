@@ -236,14 +236,20 @@ app.whenReady().then(() => {
     const reqSeq = ++serialSelectSeq;
 
     const rawPorts = Array.isArray(portList) ? portList : [];
-    let vidPorts = await serialPorts.listVid2e3cPortsFromRegistry();
+    const regFnirsi = await serialPorts.listFnirsiPortsFromRegistry();
+    let vidPorts = regFnirsi.dwsPorts || [];
+    let ipsPorts = regFnirsi.ipsPorts || [];
+    let scope2c23tPorts = regFnirsi.scope2c23tPorts || [];
     if (
       vidPorts.length === 0 &&
+      ipsPorts.length === 0 &&
       rawPorts.length > 0 &&
       !rawPorts.some((p) => serialPorts.isOpenDwsPortEntry(p))
     ) {
       const ps = await serialPorts.listPortsViaPowerShell(10000);
       vidPorts = ps.vidPorts || [];
+      ipsPorts = ps.ipsPorts || [];
+      scope2c23tPorts = ps.scope2c23tPorts || [];
     }
 
     if (reqSeq !== serialSelectSeq) {
@@ -253,7 +259,7 @@ app.whenReady().then(() => {
       return;
     }
 
-    const mapped = serialPorts.mapAndSortElectronPorts(rawPorts, vidPorts);
+    const mapped = serialPorts.mapAndSortElectronPorts(rawPorts, vidPorts, { ipsPorts, scope2c23tPorts });
     lastMappedPorts = mapped;
 
     const decision = serialPorts.pickElectronSerialPort(mapped, {

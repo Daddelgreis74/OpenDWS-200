@@ -41,9 +41,23 @@ function parseServiceEnumInstances(stdout) {
   return [...new Set(instances)];
 }
 
+function isOpenDwsSerial(serialOrInstance) {
+  return /OPENDWS|DWS200/i.test(String(serialOrInstance || ''));
+}
+
 function isOpenDwsInstanceId(instanceId) {
   const s = String(instanceId || '').toUpperCase();
-  return s.includes(`VID_${OPENDWS_VID_HEX}`) && s.includes(`PID_${OPENDWS_PID_HEX}`);
+  return s.includes(`VID_${OPENDWS_VID_HEX}`) && s.includes(`PID_${OPENDWS_PID_HEX}`) && isOpenDwsSerial(s);
+}
+
+function isIps3608InstanceId(instanceId) {
+  const s = String(instanceId || '').toUpperCase();
+  return s.includes(`VID_${OPENDWS_VID_HEX}`) && s.includes(`PID_${OPENDWS_PID_HEX}`) && !isOpenDwsSerial(s);
+}
+
+function is2c23tInstanceId(instanceId) {
+  const s = String(instanceId || '').toUpperCase();
+  return s.includes(`VID_${OPENDWS_VID_HEX}`) && s.includes('PID_5720');
 }
 
 function parseUsbEnumKeys(stdout, { pid = OPENDWS_PID_HEX } = {}) {
@@ -106,35 +120,67 @@ function matchesHexOrDec(raw, hexUpper, decValue) {
   return Number.isFinite(hexParsed) && hexParsed === decValue;
 }
 
-function isOpenDwsPortEntry(port, vidPortSet = null) {
+function isOpenDwsPortEntry(port, vidPortSet = null, foreignPortSet = null) {
   if (!port) return false;
   const comPort = extractComPort(port.comPort || port.portName || port.displayName);
   if (vidPortSet && comPort && vidPortSet.has(comPort)) {
     return true;
   }
+  if (foreignPortSet && comPort && foreignPortSet.has(comPort)) {
+    return false;
+  }
   const vidMatch = matchesHexOrDec(port.vendorId, OPENDWS_VID_HEX, OPENDWS_VID_DEC);
   if (!vidMatch) return false;
   const pidRaw = String(port.productId ?? '').trim();
-  if (!pidRaw) return true;
-  return matchesHexOrDec(pidRaw, OPENDWS_PID_HEX, OPENDWS_PID_DEC);
+  if (pidRaw && !matchesHexOrDec(pidRaw, OPENDWS_PID_HEX, OPENDWS_PID_DEC)) {
+    return false;
+  }
+  const serial = String(port.serialNumber || '').trim();
+  const display = String(port.displayName || '').trim();
+  if (isOpenDwsSerial(`${serial} ${display}`)) return true;
+  if (serial) return false;
+  if (vidPortSet && vidPortSet.size > 0 && comPort) return false;
+  return true;
 }
 
-function mapAndSortElectronPorts(portList, vidPorts = []) {
+function mapAndSortElectronPorts(portList, vidPorts = [], { ipsPorts = [], scope2c23tPorts = [] } = {}) {
   const vidSet = new Set(sortComPorts(vidPorts));
+  const ipsSet = new Set(sortComPorts(ipsPorts));
+  const scopeSet = new Set(sortComPorts(scope2c23tPorts));
+  const foreignSet = new Set([...ipsSet, ...scopeSet]);
   return (portList || [])
     .map((p) => {
       const portName = p.portName || p.displayName || p.portId || '';
       const comPort = extractComPort(portName) || extractComPort(p.displayName);
-      const openDws = isOpenDwsPortEntry(p, vidSet);
+      const openDws = isOpenDwsPortEntry(p, vidSet, foreignSet);
+      const is2c23t =
+        (comPort && scopeSet.has(comPort)) ||
+        (matchesHexOrDec(p.vendorId, OPENDWS_VID_HEX, OPENDWS_VID_DEC) &&
+          matchesHexOrDec(p.productId, '5720', 0x5720));
+      const isIps3608 =
+        !openDws &&
+        !is2c23t &&
+        ((comPort && ipsSet.has(comPort)) ||
+          (matchesHexOrDec(p.vendorId, OPENDWS_VID_HEX, OPENDWS_VID_DEC) &&
+            matchesHexOrDec(p.productId, OPENDWS_PID_HEX, OPENDWS_PID_DEC)));
+      const displayName = openDws
+        ? 'OpenDWS-200'
+        : isIps3608
+          ? 'IPS3608'
+          : is2c23t
+            ? '2C23T'
+            : (p.displayName || portName || '');
       return {
         portId: p.portId,
         portName,
         comPort,
-        displayName: openDws ? 'OpenDWS-200' : (p.displayName || portName || ''),
+        displayName,
         vendorId: p.vendorId ?? '',
         productId: p.productId ?? '',
         serialNumber: p.serialNumber || '',
         isOpenDws: openDws,
+        isIps3608,
+        is2c23t,
       };
     })
     .sort((a, b) => {
@@ -190,36 +236,60 @@ async function listActivePortsFromRegistry() {
   return parseSerialCommOutput(res.stdout);
 }
 
-async function listVid2e3cPortsFromRegistry() {
-  if (process.platform !== 'win32') return [];
-  const enumRes = await execReg(['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Services\\usbser\\Enum']);
-  if (!enumRes.ok) return [];
-  const instances = parseServiceEnumInstances(enumRes.stdout).filter(isOpenDwsInstanceId);
-  if (instances.length === 0) return [];
-  const subResults = await Promise.all(
-    instances.map((inst) => execReg(['query', `HKLM\\SYSTEM\\CurrentControlSet\\Enum\\${inst}\\Device Parameters`, '/v', 'PortName']))
-  );
-  const found = [];
-  for (const sub of subResults) {
-    if (sub.ok) found.push(...parsePortNamesFromReg(sub.stdout));
+async function listFnirsiPortsFromRegistry() {
+  if (process.platform !== 'win32') {
+    return { dwsPorts: [], ipsPorts: [], scope2c23tPorts: [] };
   }
-  return sortComPorts(found);
+  const enumRes = await execReg(['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Services\\usbser\\Enum']);
+  if (!enumRes.ok) return { dwsPorts: [], ipsPorts: [], scope2c23tPorts: [] };
+  const instances = parseServiceEnumInstances(enumRes.stdout).filter((inst) =>
+    String(inst || '').toUpperCase().includes(`VID_${OPENDWS_VID_HEX}`)
+  );
+  if (instances.length === 0) return { dwsPorts: [], ipsPorts: [], scope2c23tPorts: [] };
+  const subResults = await Promise.all(
+    instances.map(async (inst) => {
+      const sub = await execReg(['query', `HKLM\\SYSTEM\\CurrentControlSet\\Enum\\${inst}\\Device Parameters`, '/v', 'PortName']);
+      return { inst, ports: sub.ok ? parsePortNamesFromReg(sub.stdout) : [] };
+    })
+  );
+  const dwsPorts = [];
+  const ipsPorts = [];
+  const scope2c23tPorts = [];
+  for (const { inst, ports } of subResults) {
+    if (isOpenDwsInstanceId(inst)) dwsPorts.push(...ports);
+    else if (isIps3608InstanceId(inst)) ipsPorts.push(...ports);
+    else if (is2c23tInstanceId(inst)) scope2c23tPorts.push(...ports);
+  }
+  return {
+    dwsPorts: sortComPorts(dwsPorts),
+    ipsPorts: sortComPorts(ipsPorts),
+    scope2c23tPorts: sortComPorts(scope2c23tPorts),
+  };
+}
+
+async function listVid2e3cPortsFromRegistry() {
+  const { dwsPorts } = await listFnirsiPortsFromRegistry();
+  return dwsPorts;
 }
 
 function listPortsViaPowerShell(timeout = 10000) {
   if (process.platform !== 'win32') {
-    return Promise.resolve({ activePorts: [], vidPorts: [] });
+    return Promise.resolve({ activePorts: [], vidPorts: [], ipsPorts: [], scope2c23tPorts: [] });
   }
   const psScript = [
     '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)',
     '$active = @()',
     '$vid = @()',
+    '$ips = @()',
+    '$scope = @()',
     'try {',
     '  Get-PnpDevice -Class Ports -Status OK -ErrorAction Stop | ForEach-Object {',
     "    if ($_.FriendlyName -match '\\((COM\\d+)\\)') {",
     '      $p = $matches[1].ToUpper()',
     '      $active += $p',
-    "      if ($_.InstanceId -match 'VID_2E3C' -and $_.InstanceId -match 'PID_5740') { $vid += $p }",
+    "      if ($_.InstanceId -match 'VID_2E3C' -and $_.InstanceId -match 'PID_5740' -and $_.InstanceId -match 'OPENDWS|DWS200') { $vid += $p }",
+    "      elseif ($_.InstanceId -match 'VID_2E3C' -and $_.InstanceId -match 'PID_5740') { $ips += $p }",
+    "      elseif ($_.InstanceId -match 'VID_2E3C' -and $_.InstanceId -match 'PID_5720') { $scope += $p }",
     '    }',
     '  }',
     '} catch {}',
@@ -229,12 +299,14 @@ function listPortsViaPowerShell(timeout = 10000) {
     '      if ($_.DeviceID) {',
     '        $p = $_.DeviceID.ToUpper()',
     '        $active += $p',
-    "        if ($_.PNPDeviceID -match 'VID_2E3C' -and $_.PNPDeviceID -match 'PID_5740') { $vid += $p }",
+    "        if ($_.PNPDeviceID -match 'VID_2E3C' -and $_.PNPDeviceID -match 'PID_5740' -and $_.PNPDeviceID -match 'OPENDWS|DWS200') { $vid += $p }",
+    "        elseif ($_.PNPDeviceID -match 'VID_2E3C' -and $_.PNPDeviceID -match 'PID_5740') { $ips += $p }",
+    "        elseif ($_.PNPDeviceID -match 'VID_2E3C' -and $_.PNPDeviceID -match 'PID_5720') { $scope += $p }",
     '      }',
     '    }',
     '  } catch {}',
     '}',
-    '[PSCustomObject]@{ activePorts = ($active | Select-Object -Unique); vidPorts = ($vid | Select-Object -Unique) } | ConvertTo-Json -Compress',
+    '[PSCustomObject]@{ activePorts = ($active | Select-Object -Unique); vidPorts = ($vid | Select-Object -Unique); ipsPorts = ($ips | Select-Object -Unique); scope2c23tPorts = ($scope | Select-Object -Unique) } | ConvertTo-Json -Compress',
   ].join('; ');
 
   return new Promise((resolve) => {
@@ -244,7 +316,7 @@ function listPortsViaPowerShell(timeout = 10000) {
       { timeout, encoding: 'utf8', windowsHide: true },
       (err, stdout) => {
         if (err || !stdout || !stdout.trim()) {
-          return resolve({ activePorts: [], vidPorts: [] });
+          return resolve({ activePorts: [], vidPorts: [], ipsPorts: [], scope2c23tPorts: [] });
         }
         try {
           const parsed = JSON.parse(stdout.trim());
@@ -252,9 +324,11 @@ function listPortsViaPowerShell(timeout = 10000) {
           resolve({
             activePorts: sortComPorts(toArr(parsed.activePorts)),
             vidPorts: sortComPorts(toArr(parsed.vidPorts)),
+            ipsPorts: sortComPorts(toArr(parsed.ipsPorts)),
+            scope2c23tPorts: sortComPorts(toArr(parsed.scope2c23tPorts)),
           });
         } catch {
-          resolve({ activePorts: [], vidPorts: [] });
+          resolve({ activePorts: [], vidPorts: [], ipsPorts: [], scope2c23tPorts: [] });
         }
       }
     );
@@ -267,28 +341,41 @@ async function listAllAvailablePorts() {
   }
 
   listInFlightPromise = (async () => {
-    const [regActive, regVid] = await Promise.all([
+    const [regActive, regFnirsi] = await Promise.all([
       listActivePortsFromRegistry(),
-      listVid2e3cPortsFromRegistry(),
+      listFnirsiPortsFromRegistry(),
     ]);
 
     let activePorts = Array.isArray(regActive) ? regActive : [];
-    let vidPorts = Array.isArray(regVid) ? regVid : [];
+    let vidPorts = Array.isArray(regFnirsi.dwsPorts) ? regFnirsi.dwsPorts : [];
+    let ipsPorts = Array.isArray(regFnirsi.ipsPorts) ? regFnirsi.ipsPorts : [];
+    let scope2c23tPorts = Array.isArray(regFnirsi.scope2c23tPorts) ? regFnirsi.scope2c23tPorts : [];
 
     if (
       regActive === null ||
-      (activePorts.length > 0 && !pickTargetPort({ activePorts, vidPorts, preferredPort: 'AUTO' }))
+      (activePorts.length > 0 && !pickTargetPort({ activePorts, vidPorts, preferredPort: 'AUTO' }) && ipsPorts.length === 0)
     ) {
       const ps = await listPortsViaPowerShell(10000);
       activePorts = sortComPorts([...activePorts, ...ps.activePorts]);
       vidPorts = sortComPorts([...vidPorts, ...ps.vidPorts]);
+      ipsPorts = sortComPorts([...ipsPorts, ...(ps.ipsPorts || [])]);
+      scope2c23tPorts = sortComPorts([...scope2c23tPorts, ...(ps.scope2c23tPorts || [])]);
     }
 
     const vidSet = new Set(vidPorts);
+    const ipsSet = new Set(ipsPorts);
+    const scopeSet = new Set(scope2c23tPorts);
     return {
-      ports: activePorts.map((port) => ({ port, isOpenDws: vidSet.has(port) })),
+      ports: activePorts.map((port) => ({
+        port,
+        isOpenDws: vidSet.has(port),
+        isIps3608: !vidSet.has(port) && ipsSet.has(port),
+        is2c23t: !vidSet.has(port) && !ipsSet.has(port) && scopeSet.has(port),
+      })),
       autoPort: pickTargetPort({ activePorts, vidPorts, preferredPort: 'AUTO' }),
       vidPorts,
+      ipsPorts,
+      scope2c23tPorts,
     };
   })();
 
@@ -306,7 +393,10 @@ module.exports = {
   sortComPorts,
   parseSerialCommOutput,
   parseServiceEnumInstances,
+  isOpenDwsSerial,
   isOpenDwsInstanceId,
+  isIps3608InstanceId,
+  is2c23tInstanceId,
   parseUsbEnumKeys,
   parsePortNamesFromReg,
   normalizePreferredPort,
@@ -315,6 +405,7 @@ module.exports = {
   mapAndSortElectronPorts,
   pickElectronSerialPort,
   listActivePortsFromRegistry,
+  listFnirsiPortsFromRegistry,
   listVid2e3cPortsFromRegistry,
   listPortsViaPowerShell,
   listAllAvailablePorts,

@@ -49,21 +49,23 @@ test('parseUsbEnumKeys and parsePortNamesFromReg extract VID_2E3C / PID_5740 por
   assert.deepEqual(serialPorts.parsePortNamesFromReg(portOut), ['COM4']);
 });
 
-test('parseServiceEnumInstances and isOpenDwsInstanceId isolate live 2E3C:5740 devices', () => {
+test('parseServiceEnumInstances and isOpenDwsInstanceId distinguish DWS-200 from IPS3608 and 2C23T', () => {
   const svcEnum = [
     'HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\usbser\\Enum',
-    '    Count    REG_DWORD    0x2',
-    '    NextInstance    REG_DWORD    0x2',
-    '    0    REG_SZ    USB\\VID_2E3C&PID_5740\\DWS200',
-    '    1    REG_SZ    USB\\VID_2E3C&PID_5720&MI_01\\6&34717737&0&0001',
+    '    Count    REG_DWORD    0x4',
+    '    NextInstance    REG_DWORD    0x4',
+    '    0    REG_SZ    USB\\VID_2E3C&PID_5740\\DWS200-P1',
+    '    1    REG_SZ    USB\\VID_2E3C&PID_5740\\OPENDWS-200',
+    '    2    REG_SZ    USB\\VID_2E3C&PID_5740\\05D6110B5425',
+    '    3    REG_SZ    USB\\VID_2E3C&PID_5720&MI_01\\6&34717737&0&0001',
   ].join('\r\n');
   const instances = serialPorts.parseServiceEnumInstances(svcEnum);
-  assert.deepEqual(instances, [
-    'USB\\VID_2E3C&PID_5740\\DWS200',
-    'USB\\VID_2E3C&PID_5720&MI_01\\6&34717737&0&0001',
-  ]);
   assert.equal(serialPorts.isOpenDwsInstanceId(instances[0]), true);
-  assert.equal(serialPorts.isOpenDwsInstanceId(instances[1]), false);
+  assert.equal(serialPorts.isOpenDwsInstanceId(instances[1]), true);
+  assert.equal(serialPorts.isOpenDwsInstanceId(instances[2]), false);
+  assert.equal(serialPorts.isIps3608InstanceId(instances[2]), true);
+  assert.equal(serialPorts.isOpenDwsInstanceId(instances[3]), false);
+  assert.equal(serialPorts.is2c23tInstanceId(instances[3]), true);
   assert.equal(serialPorts.isOpenDwsInstanceId('USB\\VID_1A86&PID_7523\\5&1'), false);
 });
 
@@ -154,5 +156,37 @@ test('isOpenDwsPortEntry, mapAndSortElectronPorts, and pickElectronSerialPort su
   assert.equal(
     serialPorts.pickElectronSerialPort(mapped, { preferredPort: 'AUTO', autoSelect: false }).mode,
     'prompt'
+  );
+});
+
+test('mapAndSortElectronPorts separates IPS3608 (COM4) from OpenDWS-200 (COM7) sharing 2E3C:5740', () => {
+  const mapped = serialPorts.mapAndSortElectronPorts(
+    [
+      { portId: 'p-ips', portName: 'COM4', displayName: 'Serielles USB-Gerät', vendorId: '2e3c', productId: '5740', serialNumber: '05D6110B5425' },
+      { portId: 'p-dws', portName: 'COM7', displayName: 'Serielles USB-Gerät', vendorId: '2e3c', productId: '5740', serialNumber: 'DWS200-P1' },
+      { portId: 'p-2c23t', portName: 'COM8', displayName: 'Serielles USB-Gerät', vendorId: '2e3c', productId: '5720', serialNumber: '' },
+    ],
+    ['COM7'],
+    { ipsPorts: ['COM4'], scope2c23tPorts: ['COM8'] }
+  );
+
+  assert.equal(mapped[0].portId, 'p-dws');
+  assert.equal(mapped[0].isOpenDws, true);
+  assert.equal(mapped[0].isIps3608, false);
+  assert.equal(mapped[0].displayName, 'OpenDWS-200');
+
+  const ips = mapped.find((p) => p.portId === 'p-ips');
+  assert.equal(ips.isOpenDws, false);
+  assert.equal(ips.isIps3608, true);
+  assert.equal(ips.displayName, 'IPS3608');
+
+  const scope = mapped.find((p) => p.portId === 'p-2c23t');
+  assert.equal(scope.isOpenDws, false);
+  assert.equal(scope.is2c23t, true);
+  assert.equal(scope.displayName, '2C23T');
+
+  assert.equal(
+    serialPorts.pickElectronSerialPort(mapped, { preferredPort: 'AUTO', autoSelect: true }).port.portId,
+    'p-dws'
   );
 });

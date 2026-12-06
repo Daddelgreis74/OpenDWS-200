@@ -587,18 +587,6 @@
 
     state.connecting = true;
     try {
-      if (state.preferredPort === 'AUTO' && typeof navigator.serial.getPorts === 'function') {
-        const granted = await navigator.serial.getPorts();
-        const known = granted.find(isOpenDwsWebSerialPort);
-        if (known) {
-          try {
-            await openSerialPort(known);
-            return;
-          } catch (_err) {
-            // Fall through to requestPort if previously granted handle failed to reopen
-          }
-        }
-      }
       await window.opendws.setAutoSelect(true);
       const port = await navigator.serial.requestPort();
       await openSerialPort(port);
@@ -817,7 +805,15 @@
         seen.add(entry.port);
         const opt = document.createElement('option');
         opt.value = entry.port;
-        opt.textContent = entry.isOpenDws ? `${entry.port} (DWS-200)` : entry.port;
+        if (entry.isOpenDws) {
+          opt.textContent = `${entry.port} (DWS-200)`;
+        } else if (entry.isIps3608) {
+          opt.textContent = `${entry.port} (IPS3608)`;
+        } else if (entry.is2c23t) {
+          opt.textContent = `${entry.port} (2C23T)`;
+        } else {
+          opt.textContent = entry.port;
+        }
         el.selectComPort.appendChild(opt);
       }
 
@@ -855,8 +851,18 @@
         div.className = `port-item ${p.isOpenDws ? 'opendws' : ''}`;
         const badge = p.isOpenDws
           ? '<span class="badge badge-cyan">OpenDWS-200</span>'
-          : '<span class="badge badge-muted">COM-Port</span>';
-        const title = p.isOpenDws ? `OpenDWS-200 (${p.portName})` : p.portName;
+          : p.isIps3608
+            ? '<span class="badge badge-muted">IPS3608</span>'
+            : p.is2c23t
+              ? '<span class="badge badge-muted">2C23T</span>'
+              : '<span class="badge badge-muted">COM-Port</span>';
+        const title = p.isOpenDws
+          ? `OpenDWS-200 (${p.portName})`
+          : p.isIps3608
+            ? `IPS3608 (${p.portName})`
+            : p.is2c23t
+              ? `2C23T (${p.portName})`
+              : p.portName;
         div.innerHTML = `
           <div>
             <div><strong>${title}</strong></div>
