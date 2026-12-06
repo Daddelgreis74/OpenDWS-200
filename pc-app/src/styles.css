@@ -721,3 +721,60 @@ html, body {
     font-size: 18px;
   }
 }
+
+/* Compact Updates & Firmware Flash Modal + Language Selector */
+.lang-select {
+  min-width: 56px;
+}
+
+.updater-modal {
+  width: 520px;
+  max-width: 94vw;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.updater-section {
+  background: var(--card-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.updater-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.updater-advanced {
+  background: var(--card-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.updater-advanced summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  user-select: none;
+}
+
+.updater-advanced[open] summary {
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.updater-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

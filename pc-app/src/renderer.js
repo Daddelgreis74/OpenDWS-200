@@ -106,6 +106,10 @@
     faultBannerDesc: document.getElementById('faultBannerDesc'),
     btnBannerClearFault: document.getElementById('btnBannerClearFault'),
     selectComPort: document.getElementById('selectComPort'),
+    selectLang: document.getElementById('selectLang'),
+    btnOpenUpdater: document.getElementById('btnOpenUpdater'),
+    updaterModal: document.getElementById('updaterModal'),
+    btnCloseUpdater: document.getElementById('btnCloseUpdater'),
     chkAutoConnect: document.getElementById('chkAutoConnect'),
     btnConnect: document.getElementById('btnConnect'),
 
@@ -183,6 +187,52 @@
     portList: document.getElementById('portList'),
     btnCancelPort: document.getElementById('btnCancelPort'),
   };
+
+  const i18n = window.OpenDwsI18n;
+  const t = (key, params) => (i18n ? i18n.t(key, params) : key);
+  const STORAGE_LANG = 'opendws_lang';
+
+  function refreshDynamicI18n() {
+    if (i18n) i18n.applyTranslations(document);
+    if (el.btnConnect) {
+      el.btnConnect.textContent = t(state.connected ? 'top.disconnect' : 'top.connect');
+    }
+    if (el.btnChartPause) {
+      el.btnChartPause.textContent = t(state.chartPaused ? 'chart.resume' : 'chart.pause');
+    }
+    if (el.logStatusBadge) {
+      el.logStatusBadge.textContent = t(state.logging ? 'logger.recording' : 'logger.stopped');
+    }
+    if (el.selectComPort && el.selectComPort.options[0]) {
+      el.selectComPort.options[0].textContent = t('top.com_auto');
+    }
+    if (!state.connected && el.mcuLabel) {
+      el.mcuLabel.textContent = t('top.not_connected');
+    }
+    if (state.appInfo && state.appInfo.version && el.appUpdateInfo && !state.githubRelease) {
+      el.appUpdateInfo.textContent = t('updater.app_installed', {
+        version: state.appInfo.version,
+        mode: state.appInfo.isPortable ? 'Portable' : 'Setup',
+      });
+    }
+  }
+
+  function initLanguage() {
+    if (!i18n) return;
+    const saved = localStorage.getItem(STORAGE_LANG);
+    const lang = i18n.resolveLanguage(saved, navigator.language || 'en');
+    i18n.setLang(lang);
+    if (el.selectLang) {
+      el.selectLang.value = lang;
+      el.selectLang.addEventListener('change', () => {
+        if (i18n.setLang(el.selectLang.value)) {
+          localStorage.setItem(STORAGE_LANG, i18n.getLang());
+          refreshDynamicI18n();
+        }
+      });
+    }
+    refreshDynamicI18n();
+  }
 
   function setToast(msg) {
     el.statusToast.textContent = msg;
@@ -317,7 +367,7 @@
     el.kpiTemp.className = `kpi-value ${
       stat.faultName === 'OPEN_TIP' || activeFault ? 'danger' : stat.state === 'SLEEP' ? 'cyan' : isReady ? 'ok' : 'amber'
     }`;
-    el.kpiTarget.textContent = `Soll: ${stat.targetC} °C · Aktiv: ${stat.actC} °C`;
+    el.kpiTarget.textContent = t('kpi.target_meta', { target: stat.targetC, active: stat.actC });
 
     if (el.calHandleBadge) {
       el.calHandleBadge.textContent = stat.handle;
@@ -334,15 +384,18 @@
 
     el.kpiPower.textContent = `${stat.dutyPct} %`;
     el.dutyFill.style.width = `${Math.max(0, Math.min(100, stat.dutyPct))}%`;
-    el.kpiWatts.textContent = `${stat.watts.toFixed(0)} W · ${stat.ticks} Ticks`;
+    el.kpiWatts.textContent = t('kpi.watts_meta', { watts: stat.watts.toFixed(0), ticks: stat.ticks });
 
     el.kpiCurrent.textContent = `${(stat.curMa / 1000).toFixed(2)} A`;
-    el.kpiPeak.textContent = `Peak: ${(stat.curPkMa / 1000).toFixed(2)} A · Zero: ${stat.zeroMv} mV`;
+    el.kpiPeak.textContent = t('kpi.peak_meta', { peak: (stat.curPkMa / 1000).toFixed(2), zero: stat.zeroMv });
 
     const railV = stat.railMv / 1000;
     el.kpiRail.textContent = `${railV.toFixed(1)} V`;
     el.kpiRail.className = `kpi-value ${railV >= 15 && railV <= 30 ? 'ok' : 'danger'}`;
-    el.kpiStand.textContent = `Ständer: ${stat.stand ? 'IN (AUTO)' : 'ENTNOMMEN'} · ${stat.faultName}`;
+    el.kpiStand.textContent = t('kpi.stand_meta', {
+      stand: stat.stand ? t('kpi.stand_in') : t('kpi.stand_out'),
+      fault: stat.faultName,
+    });
 
     if (document.activeElement !== el.sliderTemp) {
       el.sliderTemp.value = String(stat.targetC);
@@ -382,7 +435,7 @@
     el.badgeFw.textContent = `FW: ${info.fw}`;
     el.badgeFw.className = 'badge badge-cyan';
     const portSuffix = state.activeComPort ? ` · ${state.activeComPort}` : '';
-    el.mcuLabel.textContent = `${info.mcu} @ ${info.clk}${portSuffix} · Verbunden`;
+    el.mcuLabel.textContent = t('top.connected_info', { mcu: info.mcu, clk: info.clk, port: portSuffix });
   }
 
   function handleIncomingLine(rawLine) {
@@ -486,12 +539,14 @@
     }
 
     el.connDot.classList.add('online');
-    el.btnConnect.textContent = 'Trennen';
+    el.btnConnect.textContent = t('top.disconnect');
     el.btnConnect.className = 'btn btn-danger';
-    el.mcuLabel.textContent = state.activeComPort
-      ? `Verbunden (${state.activeComPort}) — frage Geräteinformationen ab...`
-      : 'Verbunden — frage Geräteinformationen ab...';
-    setToast(state.activeComPort ? `Verbunden mit OpenDWS-200 (${state.activeComPort}).` : 'Verbunden mit OpenDWS-200.');
+    el.mcuLabel.textContent = t('top.connected_simple', {
+      port: state.activeComPort ? ` (${state.activeComPort})` : '',
+    });
+    setToast(state.activeComPort
+      ? t('toast.connected_port', { port: state.activeComPort })
+      : t('toast.connected'));
     refreshComPortList();
 
     readLoop(port.readable);
@@ -504,7 +559,7 @@
 
   async function connectSerial() {
     if (!('serial' in navigator)) {
-      setToast('Web Serial wird in dieser Umgebung nicht unterstützt.');
+      setToast(t('toast.webserial_unsupported'));
       return;
     }
     if (state.connected || state.connecting) return;
@@ -516,9 +571,9 @@
       await openSerialPort(port);
     } catch (err) {
       if (err && err.name === 'NotFoundError' && state.preferredPort && state.preferredPort !== 'AUTO') {
-        setToast(`Port ${state.preferredPort} nicht gefunden.`);
+        setToast(t('toast.port_not_found', { port: state.preferredPort }));
       } else if (err && err.name !== 'NotFoundError') {
-        setToast(`Verbindung fehlgeschlagen: ${err.message}`);
+        setToast(t('toast.connect_failed', { msg: err.message }));
       }
     } finally {
       state.connecting = false;
@@ -555,7 +610,7 @@
     }
   }
 
-  async function disconnectSerial(message = 'Getrennt.', manual = false) {
+  async function disconnectSerial(message = t('toast.disconnected'), manual = false) {
     state.connected = false;
     if (manual) {
       state.manualDisconnect = true;
@@ -590,11 +645,11 @@
       el.calHandleBadge.className = 'badge badge-muted';
     }
     el.connDot.classList.remove('online');
-    el.btnConnect.textContent = 'Verbinden';
+    el.btnConnect.textContent = t('top.connect');
     el.btnConnect.className = 'btn btn-primary';
     el.badgeState.className = 'badge badge-muted';
     el.badgeState.textContent = 'OFFLINE';
-    el.mcuLabel.textContent = 'Nicht verbunden (USB CDC VID 0x2E3C)';
+    el.mcuLabel.textContent = t('top.not_connected');
     setToast(message);
     refreshComPortList();
   }
@@ -982,7 +1037,7 @@
   el.btnSaveFlash.addEventListener('click', () => sendCommand('SAVE'));
   el.btnReboot.addEventListener('click', () => sendCommand('REBOOT'));
 
-  /* Bottom Drawer Tabs */
+  /* Bottom Drawer Tabs & Compact Updater Modal */
   function openTab(tabName) {
     document.querySelectorAll('.tab-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.tab === tabName);
@@ -990,9 +1045,18 @@
     document.querySelectorAll('.tab-panel').forEach((p) => {
       p.classList.toggle('active', p.id === `tab-${tabName}`);
     });
-    if (tabName === 'updater' && !(state.bootloader && state.bootloader.found)) {
+  }
+
+  function openUpdaterModal() {
+    if (!el.updaterModal) return;
+    el.updaterModal.classList.remove('hidden');
+    if (!(state.bootloader && state.bootloader.found)) {
       refreshBootloader();
     }
+  }
+
+  function closeUpdaterModal() {
+    if (el.updaterModal) el.updaterModal.classList.add('hidden');
   }
 
   document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -1000,8 +1064,24 @@
   });
 
   if (el.badgeApp) {
-    el.badgeApp.addEventListener('click', () => openTab('updater'));
+    el.badgeApp.addEventListener('click', openUpdaterModal);
   }
+  if (el.btnOpenUpdater) {
+    el.btnOpenUpdater.addEventListener('click', openUpdaterModal);
+  }
+  if (el.btnCloseUpdater) {
+    el.btnCloseUpdater.addEventListener('click', closeUpdaterModal);
+  }
+  if (el.updaterModal) {
+    el.updaterModal.addEventListener('click', (e) => {
+      if (e.target === el.updaterModal) closeUpdaterModal();
+    });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && el.updaterModal && !el.updaterModal.classList.contains('hidden')) {
+      closeUpdaterModal();
+    }
+  });
 
   /* CSV Logger Events */
   el.btnLogStart.addEventListener('click', () => {
@@ -1009,9 +1089,9 @@
     state.logStartMs = Date.now();
     el.btnLogStart.disabled = true;
     el.btnLogStop.disabled = false;
-    el.logStatusBadge.textContent = 'AUFNAHME';
+    el.logStatusBadge.textContent = t('logger.recording');
     el.logStatusBadge.className = 'badge badge-ok';
-    setToast('CSV-Aufzeichnung gestartet.');
+    setToast(t('toast.log_started'));
   });
 
   el.btnLogStop.addEventListener('click', () => {
@@ -1019,9 +1099,9 @@
     el.btnLogStart.disabled = false;
     el.btnLogStop.disabled = true;
     el.btnLogExport.disabled = state.logRows.length === 0;
-    el.logStatusBadge.textContent = 'GESTOPPT';
+    el.logStatusBadge.textContent = t('logger.stopped');
     el.logStatusBadge.className = 'badge badge-muted';
-    setToast(`CSV-Aufzeichnung gestoppt (${state.logRows.length} Zeilen).`);
+    setToast(t('toast.log_stopped', { rows: state.logRows.length }));
   });
 
   el.btnLogClear.addEventListener('click', () => {
@@ -1088,23 +1168,26 @@
           el.badgeApp.textContent = `App: v${info.version}`;
         }
         if (el.appUpdateInfo) {
-          el.appUpdateInfo.textContent = `Installiert: v${info.version} (${info.isPortable ? 'Portable' : 'Setup'})`;
+          el.appUpdateInfo.textContent = t('updater.app_installed', {
+            version: info.version,
+            mode: info.isPortable ? 'Portable' : 'Setup',
+          });
         }
       }
     } catch {}
   }
 
   async function refreshBootloader() {
-    el.bootloaderStatus.textContent = 'Suche...';
+    el.bootloaderStatus.textContent = t('updater.bl_searching');
     el.bootloaderStatus.className = 'badge badge-muted';
     const res = await window.opendws.detectBootloader();
     state.bootloader = res || { found: false };
     if (state.bootloader.found) {
-      el.bootloaderStatus.textContent = `Gefunden: ${state.bootloader.rootPath}`;
+      el.bootloaderStatus.textContent = t('updater.bl_found', { path: state.bootloader.rootPath });
       el.bootloaderStatus.className = 'badge badge-ok';
-      setToast(`BOOTLOADER-Laufwerk gefunden: ${state.bootloader.rootPath}`);
+      setToast(t('toast.bl_found', { path: state.bootloader.rootPath }));
     } else {
-      el.bootloaderStatus.textContent = 'Nicht gefunden';
+      el.bootloaderStatus.textContent = t('updater.bl_not_found');
       el.bootloaderStatus.className = 'badge badge-warn';
     }
     updateFlashButtons();
@@ -1112,8 +1195,8 @@
 
   async function checkGithubUpdates(silent = false) {
     if (!silent) {
-      el.githubReleaseInfo.textContent = 'Frage GitHub Releases ab...';
-      if (el.appUpdateInfo) el.appUpdateInfo.textContent = 'Prüfe App-Updates...';
+      el.githubReleaseInfo.textContent = t('updater.gh_checking');
+      if (el.appUpdateInfo) el.appUpdateInfo.textContent = t('updater.app_checking');
     }
     el.btnDownloadFlash.disabled = true;
     if (el.btnDownloadBin) el.btnDownloadBin.disabled = true;
@@ -1125,7 +1208,7 @@
       if (rel.binAsset) {
         el.githubReleaseInfo.textContent = `${rel.tag} · ${rel.binAsset.name} (${(rel.binAsset.size / 1024).toFixed(1)} KB)`;
       } else {
-        el.githubReleaseInfo.textContent = `${rel.tag} (kein .bin Asset)`;
+        el.githubReleaseInfo.textContent = t('updater.gh_no_bin', { tag: rel.tag });
       }
       el.linkGithubRelease.classList.remove('hidden');
       el.linkGithubRelease.onclick = (e) => {
@@ -1137,11 +1220,15 @@
       const appAsset = pickAppAssetForCurrentMode(rel);
       if (el.appUpdateInfo) {
         if (rel.appUpdateAvailable && appAsset) {
-          el.appUpdateInfo.textContent = `Update verfügbar: v${curVer} -> ${rel.tag} (${(appAsset.size / (1024 * 1024)).toFixed(1)} MB)`;
+          el.appUpdateInfo.textContent = t('updater.app_available', {
+            cur: curVer,
+            tag: rel.tag,
+            mb: (appAsset.size / (1024 * 1024)).toFixed(1),
+          });
         } else if (rel.appUpdateAvailable) {
-          el.appUpdateInfo.textContent = `Update verfügbar: v${curVer} -> ${rel.tag} (im Browser laden)`;
+          el.appUpdateInfo.textContent = t('updater.app_available_browser', { cur: curVer, tag: rel.tag });
         } else {
-          el.appUpdateInfo.textContent = `Aktuell: v${curVer} (Neueste: ${rel.tag})`;
+          el.appUpdateInfo.textContent = t('updater.app_uptodate', { cur: curVer, tag: rel.tag });
         }
       }
       if (el.badgeApp) {
@@ -1154,14 +1241,14 @@
         }
       }
       if (!silent) {
-        setToast(`GitHub Release geladen: ${rel.tag}`);
+        setToast(t('toast.gh_loaded', { tag: rel.tag }));
       }
     } catch (err) {
       if (!silent) {
         state.githubRelease = null;
         el.githubReleaseInfo.textContent = err.message;
         if (el.appUpdateInfo) el.appUpdateInfo.textContent = err.message;
-        setToast(`Update-Prüfung fehlgeschlagen: ${err.message}`);
+        setToast(t('toast.gh_failed', { msg: err.message }));
       }
     }
     updateFlashButtons();
@@ -1173,7 +1260,7 @@
   el.btnDownloadFlash.addEventListener('click', async () => {
     if (!state.githubRelease || !state.githubRelease.binAsset || !state.bootloader.found) return;
     el.btnDownloadFlash.disabled = true;
-    setToast('Lade Firmware herunter und flashe auf BOOTLOADER...');
+    setToast(t('toast.fw_flashing'));
     try {
       const res = await window.opendws.downloadAndFlash({
         binAsset: state.githubRelease.binAsset,
@@ -1181,9 +1268,13 @@
         driveLetter: state.bootloader.driveLetter,
         token: el.inputGhToken.value.trim(),
       });
-      setToast(`Erfolgreich geflasht (${res.bytesWritten} B${res.verified ? ', SHA-256 OK' : ''}): ${res.destPath}`);
+      setToast(t('toast.fw_flashed', {
+        bytes: res.bytesWritten,
+        verified: res.verified ? ', SHA-256 OK' : '',
+        path: res.destPath,
+      }));
     } catch (err) {
-      setToast(`Flash-Fehler: ${err.message}`);
+      setToast(t('toast.flash_err', { msg: err.message }));
     }
     updateFlashButtons();
   });
@@ -1192,19 +1283,19 @@
     el.btnDownloadBin.addEventListener('click', async () => {
       if (!state.githubRelease || !state.githubRelease.binAsset) return;
       el.btnDownloadBin.disabled = true;
-      setToast('Lade Firmware-Binary herunter...');
+      setToast(t('toast.fw_downloading'));
       try {
         const res = await window.opendws.downloadBin({
           binAsset: state.githubRelease.binAsset,
           token: el.inputGhToken.value.trim(),
         });
         if (res && !res.canceled) {
-          setToast(`Firmware gespeichert (${res.bytesWritten} B): ${res.path}`);
+          setToast(t('toast.fw_saved', { bytes: res.bytesWritten, path: res.path }));
         } else {
-          setToast('Speichern abgebrochen.');
+          setToast(t('toast.save_canceled'));
         }
       } catch (err) {
-        setToast(`Download-Fehler: ${err.message}`);
+        setToast(t('toast.dl_err', { msg: err.message }));
       }
       updateFlashButtons();
     });
@@ -1216,21 +1307,21 @@
       if (!asset) return;
       el.btnUpdateApp.disabled = true;
       if (el.appUpdateInfo) {
-        el.appUpdateInfo.textContent = `Lade ${asset.name} herunter...`;
+        el.appUpdateInfo.textContent = t('updater.app_downloading', { name: asset.name });
       }
-      setToast(`Lade App-Update herunter (${(asset.size / (1024 * 1024)).toFixed(1)} MB)...`);
+      setToast(t('toast.app_dl', { mb: (asset.size / (1024 * 1024)).toFixed(1) }));
       try {
         const res = await window.opendws.downloadAndInstallApp({
           asset,
           isPortable: Boolean(state.appInfo && state.appInfo.isPortable),
           token: el.inputGhToken.value.trim(),
         });
-        setToast(`Update gestartet (${res.destPath}) — App wird neu gestartet...`);
+        setToast(t('toast.app_started', { path: res.destPath }));
       } catch (err) {
         if (el.appUpdateInfo) {
-          el.appUpdateInfo.textContent = `Update-Fehler: ${err.message}`;
+          el.appUpdateInfo.textContent = t('toast.app_err', { msg: err.message });
         }
-        setToast(`App-Update fehlgeschlagen: ${err.message}`);
+        setToast(t('toast.app_err', { msg: err.message }));
         updateFlashButtons();
       }
     });
@@ -1244,7 +1335,7 @@
       el.localBinInfo.textContent = `${res.name} (${(res.size / 1024).toFixed(1)} KB) · ${res.sha256.slice(0, 12)}...`;
       updateFlashButtons();
     } catch (err) {
-      setToast(`Datei ungültig: ${err.message}`);
+      setToast(t('toast.file_invalid', { msg: err.message }));
     }
   });
 
@@ -1255,9 +1346,9 @@
         sourcePath: state.localBin.path,
         driveLetter: state.bootloader.driveLetter,
       });
-      setToast(`Lokale Firmware geflasht (${res.bytesWritten} B): ${res.destPath}`);
+      setToast(t('toast.local_flashed', { bytes: res.bytesWritten, path: res.destPath }));
     } catch (err) {
-      setToast(`Flash-Fehler: ${err.message}`);
+      setToast(t('toast.flash_err', { msg: err.message }));
     }
   });
 
@@ -1283,19 +1374,20 @@
         }
       }
       if (state.connected) {
-        await disconnectSerial('Wechsle COM-Port...', false);
+        await disconnectSerial(t('toast.com_switching'), false);
       }
       state.manualDisconnect = false;
       if (state.preferredPort === 'AUTO') {
-        setToast('COM-Port: Automatisch');
+        setToast(t('toast.com_auto'));
         await tryAutoConnect(true);
       } else {
-        setToast(`COM-Port gewählt: ${state.preferredPort}`);
+        setToast(t('toast.com_selected', { port: state.preferredPort }));
         await connectSerial();
       }
     });
   }
 
+  initLanguage();
   loadAppInfo();
   setTimeout(() => checkGithubUpdates(true), 2000);
 
