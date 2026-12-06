@@ -2,12 +2,14 @@
 
 [![Build & Release](https://github.com/Daddelgreis74/OpenDWS-200/actions/workflows/build-and-release.yml/badge.svg)](https://github.com/Daddelgreis74/OpenDWS-200/actions/workflows/build-and-release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/badge/Release-v1.2.3-10b981.svg)](https://github.com/Daddelgreis74/OpenDWS-200/releases)
 
 Alternative **open-source bare-metal firmware** and **PC Studio companion app** for the **FNIRSI DWS-200** 200 W precision soldering station (MCU: Artery `AT32F415RCT7`, ARM Cortex-M4 without hardware FPU, `144 MHz`).
 
 > [!IMPORTANT]
-> **Release `v1.2.0` — Modern Rounded 4bpp UI, Vector Icons, `CLEAN` / `PRO` Layouts & 4 Color Themes**
-> On power-up, if the iron rests in the stand (`PB5 = LOW`) with a cartridge inserted, the station automatically enters **full-screen Standby (`100 °C` preheat + auto-off countdown)** and waits until you pick up the handle. If no cartridge is inserted (`PC0 > 4000`), a graphical **`NO TIP! / KEINE SPITZE!`** warning appears with a periodic alarm beep (`1.5 s`) while heating stays strictly locked out. Pressing the **power button (`PB0`/`PB1`)** saves modified settings to Flash and powers off cleanly.
+> **Release `v1.2.3` — Multi-Language Studio (`EN`/`DE`/`FR`), Compact Updates Modal, Windows 11 Snap Layouts & 4bpp Firmware UI**
+> **OpenDWS-200 Studio** now ships with **English, German, and French** localization (defaulting to English for international users), a compact **`⚡ Updates`** & Firmware Flash modal, and **Windows 11 Snap Layouts** (`480×420` min size) for clean side-by-side lab setups.
+> On station power-up, if the iron rests in the stand (`PB5 = LOW`) with a cartridge inserted, the station automatically enters **full-screen Standby (`100 °C` preheat + auto-off countdown)** and waits until you pick up the handle. If no cartridge is inserted (`PC0 > 4000`), a graphical **`NO TIP! / KEINE SPITZE!`** warning appears with a periodic alarm beep (`1.5 s`) while heating stays strictly locked out. Pressing the **power button (`PB0`/`PB1`)** saves modified settings to Flash and powers off cleanly.
 
 ---
 
@@ -31,7 +33,7 @@ Alternative **open-source bare-metal firmware** and **PC Studio companion app** 
 
 ---
 
-## 🌟 Features (`v1.2.0`)
+## 🌟 Firmware Features (`v1.2.x`)
 
 - **⚡ Auto-Stand (`PB5`), Full-Screen Standby & Auto-Off Protection:**
   - **Boot-Safe Standby & Preheat:** Powering on with the iron in the stand (`PB5 = LOW`) runs a `455 µs` short-circuit probe pulse, preheats to `100 °C`, and shows the calm full-screen standby view (`Standby Screen` can be toggled in the menu). Lifting the handle (`PB5: LOW→HIGH`) engages the full target temperature; booting outside the stand remains safely disabled at `0 W`.
@@ -70,12 +72,15 @@ Alternative **open-source bare-metal firmware** and **PC Studio companion app** 
 
 ---
 
-## 💻 PC Software (`OpenDWS-200 Studio`)
+## 💻 PC Software (`OpenDWS-200 Studio` · `v1.2.3`)
 
 The [`pc-app/`](pc-app/) directory contains **OpenDWS-200 Studio**, an Electron desktop app matching the Aurora-Dark theme with a custom 3D app/desktop icon, packaged for Windows as both an NSIS installer and a portable executable via [GitHub Releases](../../releases):
 
-- **Direct Download:** Download `OpenDWS-200-Firmware-v*.bin`, `OpenDWS-200-Studio-Setup-v*.exe` (Windows installer), and `OpenDWS-200-Studio-Portable-v*.exe` from [GitHub Releases](../../releases).
-- **Features:** Automatic USB detection & reconnect (`Auto-USB`, `VID 0x2E3C / PID 0x5740`), calm rounded KPI + high-res (`0.1 °C`) live dual-axis plotter, editable `CH1–CH3` presets synced bidirectionally with the station, 3-point tip calibration (`150 / 250 / 350 °C`), CSV data logger, raw USB console, and 1-click firmware updater (from GitHub Releases or a local `.bin` file directly to the `BOOTLOADER` drive).
+- **Direct Download (`v1.2.3`):** Download `OpenDWS-200-Firmware-v1.2.3.bin`, `OpenDWS-200-Studio-Setup-v1.2.3.exe` (Windows installer), and `OpenDWS-200-Studio-Portable-v1.2.3.exe` from [GitHub Releases](../../releases).
+- **🌍 Multi-Language UI (`EN` / `DE` / `FR`):** Instant top-bar language switcher persisted in `localStorage`, with automatic OS locale detection (**English by default** for international users).
+- **🪟 Windows 11 Snap Layouts & Responsive Split-Screen:** Minimum window size lowered to `480×420` with responsive `@media (max-width: 960px)` stacking (2×2 KPIs + full-width live chart) so you can snap OpenDWS-200 Studio cleanly beside other lab apps (e.g., FNIRSI 2C23T Studio or IPS3608 Studio).
+- **⚡ Compact Updates & Firmware Flash Modal:** 1-click top-bar **`⚡ Updates`** dialog (and clickable `App: v...` status badge) for Studio self-updates and GitHub firmware flashing directly to `BOOTLOADER` with SHA-256 verification, plus a collapsible section for local `.bin` files and optional GitHub tokens.
+- **🔌 Fast Registry COM Detection & Lab Controls:** Instant Windows Registry port detection (`VID 0x2E3C / PID 0x5740`) with `COM: Auto` / manual `COMx` selector, `Auto-USB` reconnect, calm rounded KPI + high-res (`0.1 °C`) live dual-axis plotter, bidirectional `CH1–CH3` presets, 3-point tip calibration (`150 / 250 / 350 °C`), CSV data logger, and raw USB console.
 
 ---
 
@@ -97,8 +102,11 @@ The [`pc-app/`](pc-app/) directory contains **OpenDWS-200 Studio**, an Electron 
 - [USB-CDC Protocol Reference](docs/usb-protocol.md)
 
 ```bash
-# Host unit tests (ASan + UBSan)
+# Host firmware unit tests (ASan + UBSan)
 make test
+
+# PC Studio unit tests (protocol, COM ports, updater, EN/DE/FR i18n parity)
+npm --prefix pc-app test
 
 # Build ARM firmware + verify binary (CI uses clang + lld + llvm)
 make firmware
