@@ -677,3 +677,47 @@ html, body {
   font-size: 11px;
   color: var(--amber);
 }
+
+/* Windows 11 Snap Layouts / narrow side-by-side split view */
+@media (max-width: 960px) {
+  .app-shell {
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .workspace {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+
+  .left-col,
+  .right-col {
+    min-width: 0;
+    overflow: visible;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chart-wrap {
+    min-height: 220px;
+  }
+}
+
+@media (max-width: 600px) {
+  .app-shell {
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .kpi-value {
+    font-size: 18px;
+  }
+}

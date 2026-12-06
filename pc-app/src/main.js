@@ -40,8 +40,8 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 860,
-    minWidth: 980,
-    minHeight: 700,
+    minWidth: 480,
+    minHeight: 420,
     show: false,
     backgroundColor: '#0b101b',
     title: 'OpenDWS-200 Studio',
