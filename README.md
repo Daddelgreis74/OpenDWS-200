@@ -94,6 +94,15 @@ The [`pc-app/`](pc-app/) directory contains **OpenDWS-200 Studio**, an Electron 
 
 ---
 
+## 📖 User Manuals (PDF)
+
+| English (`OpenDWS-200_User_Manual.pdf`) | Deutsch (`OpenDWS-200_Bedienungsanleitung.pdf`) |
+| :---: | :---: |
+| <a href="docs/OpenDWS-200_User_Manual.pdf"><img src="docs/images/manual_preview_en.png" width="220" alt="OpenDWS-200 User Manual (English PDF)"></a> | <a href="docs/OpenDWS-200_Bedienungsanleitung.pdf"><img src="docs/images/manual_preview_de.png" width="220" alt="OpenDWS-200 Bedienungsanleitung (German PDF)"></a> |
+| [Download / View English PDF](docs/OpenDWS-200_User_Manual.pdf) | [Download / View German PDF](docs/OpenDWS-200_Bedienungsanleitung.pdf) |
+
+---
+
 ## 📚 Documentation & Tests
 
 - [Changelog](CHANGELOG.md)
