@@ -90,6 +90,10 @@ function pickReleaseInfo(releases) {
   throw new Error('Kein Release mit Firmware (.bin) oder Studio (.exe) gefunden.');
 }
 
+function buildAppUpdateSpawnArgs(isPortable) {
+  return isPortable ? [] : ['--updated', '/S', '--force-run'];
+}
+
 module.exports = {
   MIN_FW_BYTES,
   MAX_FW_BYTES,
@@ -99,4 +103,5 @@ module.exports = {
   isValidFirmwareBuffer,
   isValidPeBuffer,
   pickReleaseInfo,
+  buildAppUpdateSpawnArgs,
 };

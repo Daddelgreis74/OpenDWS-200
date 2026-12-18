@@ -7,6 +7,7 @@ const {
   isValidFirmwareBuffer,
   isValidPeBuffer,
   pickReleaseInfo,
+  buildAppUpdateSpawnArgs,
 } = require('../src/updater_helpers');
 
 test('parseSemver and compareSemver handle tags and prereleases', () => {
@@ -73,4 +74,9 @@ test('pickReleaseInfo extracts firmware .bin and studio .exe assets without requ
   assert.equal(info.shaAsset, null);
   assert.equal(info.setupAsset.name, 'OpenDWS-200-Studio-Setup-v1.1.0.exe');
   assert.equal(info.portableAsset.name, 'OpenDWS-200-Studio-Portable-v1.1.0.exe');
+});
+
+test('buildAppUpdateSpawnArgs returns silent NSIS flags for Setup and empty args for Portable', () => {
+  assert.deepEqual(buildAppUpdateSpawnArgs(false), ['--updated', '/S', '--force-run']);
+  assert.deepEqual(buildAppUpdateSpawnArgs(true), []);
 });

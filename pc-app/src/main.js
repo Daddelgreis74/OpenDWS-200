@@ -10,6 +10,7 @@ const {
   isValidFirmwareBuffer,
   isValidPeBuffer,
   pickReleaseInfo,
+  buildAppUpdateSpawnArgs,
 } = require('./updater_helpers');
 const serialPorts = require('./serial_ports');
 
@@ -479,7 +480,8 @@ app.whenReady().then(() => {
       await fs.promises.writeFile(destPath, buf);
     }
 
-    const child = spawn(destPath, [], {
+    const spawnArgs = buildAppUpdateSpawnArgs(Boolean(isPortable));
+    const child = spawn(destPath, spawnArgs, {
       detached: true,
       stdio: 'ignore',
     });
@@ -487,7 +489,7 @@ app.whenReady().then(() => {
 
     setTimeout(() => {
       app.quit();
-    }, 700);
+    }, 400);
 
     return { ok: true, destPath, bytesWritten: buf.length };
   });
