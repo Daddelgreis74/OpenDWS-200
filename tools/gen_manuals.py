@@ -21,7 +21,7 @@ CHROME_CANDIDATES = [
     Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
 ]
 
-VERSION_BADGE = "Firmware v1.2.4"
+VERSION_BADGE = "Firmware v1.2.5"
 
 
 def find_browser() -> Path:
@@ -51,7 +51,7 @@ def c(text: str) -> str:
 CONTENT = {
     "en": {
         "lang": "en",
-        "title": "OpenDWS-200 User Manual (v1.2.4)",
+        "title": "OpenDWS-200 User Manual (v1.2.5)",
         "out_pdf": "OpenDWS-200_User_Manual.pdf",
         "out_preview": "manual_preview_en.png",
         "subtitle": "User Manual & Button Reference for FNIRSI DWS-200 Custom Firmware",
@@ -85,13 +85,13 @@ CONTENT = {
             ("Main / Standby", f"{k('MODE / OK')} long", "Saves current settings to Flash (does <strong>not</strong> toggle heater power)."),
             ("Main / Standby", f"{k('MENU')} short", "Opens the on-screen <strong>Settings Menu</strong>."),
             (f"Stand ({c('PB5')})", "Place / Lift handle", f"Place ({c('500 ms')}): Sleep / Standby preheat + Auto-Off timer. Lift ({c('80 ms')}): Wake &amp; heat."),
-            ("Settings Menu", f"{k('−')} / {k('+')} short", "Scrolls through the 16 menu items or adjusts the active value."),
+            ("Settings Menu", f"{k('−')} / {k('+')} short", "Scrolls through the 17 menu items or adjusts the active value."),
             ("Settings Menu", f"{k('MODE / OK')} short", f"Toggles switches directly, enters/confirms edit mode, or runs {c('Save to Flash')}."),
             ("Settings Menu", f"{k('CH / CLR')} short", "Exits edit mode (cancels editing) or closes the Settings Menu."),
             ("Settings Menu", f"{k('MENU')} short", "Closes the Settings Menu immediately from any item."),
             ("Fault Screen", f"{k('CH / CLR')} short", f"Acknowledges fault ({c('NO TIP!')}, {c('BAD TIP!')}); replacing a bad tip also auto-clears tip faults → {c('0 W')} Standby."),
         ],
-        "s3_title": f"3. Settings Menu (16 Options — Saved in Flash {c('0x0803F800')})",
+        "s3_title": f"3. Settings Menu (17 Options — Saved in Flash {c('0x0803F800')})",
         "s3_captions": [
             "Settings Menu (6-row scrollable list)",
             "Theme Example: Nordic Ice",
@@ -107,6 +107,7 @@ CONTENT = {
             ("Backlight", "10 .. 100 %", "80 %", "Display backlight brightness (10 % steps)."),
             ("UI Layout", "CLEAN / PRO", "CLEAN", f"{c('CLEAN')} (large presets &amp; watts) or {c('PRO')} (full telemetry + sparkline)."),
             ("Color Theme", "AURORA DARK, OLED BLACK, AMBER LAB, NORDIC ICE", "AURORA DARK", "Live-previewed color palette persisted to Flash."),
+            ("Language", "ENGLISH / DEUTSCH", "ENGLISH", "Live-switched firmware UI language (persisted to Flash)."),
             ("Buzzer", "ON / OFF", "ON", "Button feedback, Ready chime (100 ms), and fault alarms."),
             ("USB Stream", "ON / OFF", "OFF", f"Periodic USB-CDC {c('STAT')} telemetry streaming (100 ms)."),
             ("Save to Flash", "[PRESS OK]", "—", f"Persists all settings &amp; calibration to Flash ({c('0x0803F800')})."),
@@ -135,7 +136,7 @@ CONTENT = {
     },
     "de": {
         "lang": "de",
-        "title": "OpenDWS-200 Bedienungsanleitung (v1.2.4)",
+        "title": "OpenDWS-200 Bedienungsanleitung (v1.2.5)",
         "out_pdf": "OpenDWS-200_Bedienungsanleitung.pdf",
         "out_preview": "manual_preview_de.png",
         "subtitle": "Bedienungsanleitung & Tastenübersicht für FNIRSI DWS-200 Custom Firmware",
@@ -169,13 +170,13 @@ CONTENT = {
             ("Haupt / Standby", f"{k('MODE / OK')} lang", "Speichert Einstellungen im Flash (schaltet Heizung <strong>nicht</strong> ab)."),
             ("Haupt / Standby", f"{k('MENU')} kurz", "Öffnet das <strong>Einstellungsmenü</strong> auf dem Display."),
             (f"Ständer ({c('PB5')})", "Ablegen / Abheben", f"Ablegen ({c('500 ms')}): Sleep / Standby + Auto-Off. Abheben ({c('80 ms')}): Aufheizen."),
-            ("Einstellungsmenü", f"{k('−')} / {k('+')} kurz", "Scrollt durch die 16 Menüpunkte oder ändert den aktiven Wert."),
+            ("Einstellungsmenü", f"{k('−')} / {k('+')} kurz", "Scrollt durch die 17 Menüpunkte oder ändert den aktiven Wert."),
             ("Einstellungsmenü", f"{k('MODE / OK')} kurz", f"Schaltet Optionen um, öffnet/bestätigt Bearbeitung oder startet {c('Save to Flash')}."),
             ("Einstellungsmenü", f"{k('CH / CLR')} kurz", "Verlässt den Bearbeitungsmodus oder schließt das Einstellungsmenü."),
             ("Einstellungsmenü", f"{k('MENU')} kurz", "Schließt das Einstellungsmenü sofort von jedem Punkt aus."),
             ("Fehlerbildschirm", f"{k('CH / CLR')} kurz", f"Quittiert Fehler ({c('NO TIP!')}, {c('BAD TIP!')}); Spitzentausch löscht Spitzenfehler → {c('0 W')} Standby."),
         ],
-        "s3_title": f"3. Einstellungsmenü (16 Optionen — Flash {c('0x0803F800')})",
+        "s3_title": f"3. Einstellungsmenü (17 Optionen — Flash {c('0x0803F800')})",
         "s3_captions": [
             "Einstellungsmenü (6-zeilige Liste)",
             "Theme-Beispiel: Nordic Ice",
@@ -191,6 +192,7 @@ CONTENT = {
             ("Backlight", "10 .. 100 %", "80 %", "Display-Hintergrundbeleuchtung in 10 %-Schritten."),
             ("UI Layout", "CLEAN / PRO", "CLEAN", f"{c('CLEAN')} (große Presets &amp; Watt) oder {c('PRO')} (Telemetrie + Kurve)."),
             ("Color Theme", "AURORA DARK, OLED BLACK, AMBER LAB, NORDIC ICE", "AURORA DARK", "Farbschema mit Live-Vorschau, dauerhaft im Flash gespeichert."),
+            ("Sprache", "ENGLISH / DEUTSCH", "ENGLISH", "Display-Sprache mit Live-Umschaltung (im Flash gespeichert)."),
             ("Buzzer", "ON / OFF", "ON", "Tastentöne, Ready-Signal (100 ms) und Fehleralarme."),
             ("USB Stream", "ON / OFF", "OFF", f"Zyklischer USB-CDC {c('STAT')}-Telemetriestream (100 ms)."),
             ("Save to Flash", "[PRESS OK]", "—", f"Speichert alle Werte &amp; Kalibrierung dauerhaft in {c('0x0803F800')}."),
@@ -375,7 +377,7 @@ th {
   border: 1px solid #cbd5e1;
 }
 td {
-  padding: 3.6px 6px;
+  padding: 3.1px 6px;
   border: 1px solid #cbd5e1;
   vertical-align: middle;
 }
@@ -410,8 +412,8 @@ td.col-def {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
-  width: 66%;
-  margin: 0 auto 8px auto;
+  width: 62%;
+  margin: 0 auto 7px auto;
 }
 .safety-grid {
   display: grid;

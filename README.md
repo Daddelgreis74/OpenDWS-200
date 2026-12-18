@@ -2,13 +2,13 @@
 
 [![Build & Release](https://github.com/Daddelgreis74/OpenDWS-200/actions/workflows/build-and-release.yml/badge.svg)](https://github.com/Daddelgreis74/OpenDWS-200/actions/workflows/build-and-release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.2.3-10b981.svg)](https://github.com/Daddelgreis74/OpenDWS-200/releases)
+[![Release](https://img.shields.io/badge/Release-v1.2.5-10b981.svg)](https://github.com/Daddelgreis74/OpenDWS-200/releases)
 
 Alternative **open-source bare-metal firmware** and **PC Studio companion app** for the **FNIRSI DWS-200** 200 W precision soldering station (MCU: Artery `AT32F415RCT7`, ARM Cortex-M4 without hardware FPU, `144 MHz`).
 
 > [!IMPORTANT]
-> **Release `v1.2.3` — Multi-Language Studio (`EN`/`DE`/`FR`), Compact Updates Modal, Windows 11 Snap Layouts & 4bpp Firmware UI**
-> **OpenDWS-200 Studio** now ships with **English, German, and French** localization (defaulting to English for international users), a compact **`⚡ Updates`** & Firmware Flash modal, and **Windows 11 Snap Layouts** (`480×420` min size) for clean side-by-side lab setups.
+> **Release `v1.2.5` — Bilingual Firmware UI (`EN`/`DE`), Multi-Language Studio (`EN`/`DE`/`FR`), PDF User Manuals & 4bpp Firmware UI**
+> The **OpenDWS-200 firmware** now supports live **English & German (`ENGLISH` / `DEUTSCH`)** localization with 4bpp German umlauts (`Ä Ö Ü ä ö ü ß`), alongside **OpenDWS-200 Studio** (`EN`/`DE`/`FR`), Windows 11 Snap Layouts (`480×420`), and printable 2-page **EN & DE PDF User Manuals**.
 > On station power-up, if the iron rests in the stand (`PB5 = LOW`) with a cartridge inserted, the station automatically enters **full-screen Standby (`100 °C` preheat + auto-off countdown)** and waits until you pick up the handle. If no cartridge is inserted (`PC0 > 4000`), a graphical **`NO TIP! / KEINE SPITZE!`** warning appears with a periodic alarm beep (`1.5 s`) while heating stays strictly locked out. Pressing the **power button (`PB0`/`PB1`)** saves modified settings to Flash and powers off cleanly.
 
 ---
@@ -47,7 +47,7 @@ Alternative **open-source bare-metal firmware** and **PC Studio companion app** 
   - **Switchable Layouts & 4 Persistent Themes:** Choose **`UI Layout`** (`CLEAN` large preset cards + wattage focus vs. `PRO` full telemetry + live sparkline) and **`Color Theme`** (`AURORA DARK`, `OLED BLACK`, `AMBER LAB`, `NORDIC ICE`) with live menu preview and Flash persistence.
   - **Flicker-Free Rendering & Calm Display Filter:** Single-pass strip rendering at `10 Hz` with an adaptive smoothing filter (`±0.7 °C` hysteresis) for rock-steady rounded whole `°C` digits (while PID, live graph, and CSV logger keep full `0.1 °C` precision).
   - **Dual Temperature & Power Graph (`GRAPH`):** Toggle via `MODE/OK` (`PD2`) to plot live tip temperature (`0..480 °C`), output duty (`0..100 %`), and target setpoint (`-- SET`).
-  - **On-Screen Settings Menu (`PB4`):** Sleep Temp (`OFF` / `50–250 °C`, default `100 °C`), Auto Stand `ON/OFF`, **Standby Screen `ON/OFF`**, **Auto Off (`OFF` / `5–60 min`, default `10 min`)**, Presets `CH1..3`, **3-Point Calibration (`Cal 150 / 250 / 350` per `F245` / `F210`)**, Backlight (`10–100 %`), **UI Layout (`CLEAN`/`PRO`)**, **Color Theme**, Buzzer `ON/OFF`, USB Stream `ON/OFF`, and `Save to Flash`.
+  - **On-Screen Settings Menu (`PB4`):** Sleep Temp (`OFF` / `50–250 °C`, default `100 °C`), Auto Stand `ON/OFF`, **Standby Screen `ON/OFF`**, **Auto Off (`OFF` / `5–60 min`, default `10 min`)**, Presets `CH1..3`, **3-Point Calibration (`Cal 150 / 250 / 350` per `F245` / `F210`)**, Backlight (`10–100 %`), **UI Layout (`CLEAN`/`PRO`)**, **Color Theme**, **Language (`EN`/`DE`)**, Buzzer `ON/OFF`, USB Stream `ON/OFF`, and `Save to Flash`.
 
 ### Button Controls (Left to Right)
 
@@ -72,11 +72,11 @@ Alternative **open-source bare-metal firmware** and **PC Studio companion app** 
 
 ---
 
-## 💻 PC Software (`OpenDWS-200 Studio` · `v1.2.3`)
+## 💻 PC Software (`OpenDWS-200 Studio` · `v1.2.5`)
 
 The [`pc-app/`](pc-app/) directory contains **OpenDWS-200 Studio**, an Electron desktop app matching the Aurora-Dark theme with a custom 3D app/desktop icon, packaged for Windows as both an NSIS installer and a portable executable via [GitHub Releases](../../releases):
 
-- **Direct Download (`v1.2.3`):** Download `OpenDWS-200-Firmware-v1.2.3.bin`, `OpenDWS-200-Studio-Setup-v1.2.3.exe` (Windows installer), and `OpenDWS-200-Studio-Portable-v1.2.3.exe` from [GitHub Releases](../../releases).
+- **Direct Download (`v1.2.5`):** Download `OpenDWS-200-Firmware-v1.2.5.bin`, `OpenDWS-200-Studio-Setup-v1.2.5.exe` (Windows installer), and `OpenDWS-200-Studio-Portable-v1.2.5.exe` from [GitHub Releases](../../releases).
 - **🌍 Multi-Language UI (`EN` / `DE` / `FR`):** Instant top-bar language switcher persisted in `localStorage`, with automatic OS locale detection (**English by default** for international users).
 - **🪟 Windows 11 Snap Layouts & Responsive Split-Screen:** Minimum window size lowered to `480×420` with responsive `@media (max-width: 960px)` stacking (2×2 KPIs + full-width live chart) so you can snap OpenDWS-200 Studio cleanly beside other lab apps (e.g., FNIRSI 2C23T Studio or IPS3608 Studio).
 - **⚡ Compact Updates & Firmware Flash Modal:** 1-click top-bar **`⚡ Updates`** dialog (and clickable `App: v...` status badge) for Studio self-updates and GitHub firmware flashing directly to `BOOTLOADER` with SHA-256 verification, plus a collapsible section for local `.bin` files and optional GitHub tokens.

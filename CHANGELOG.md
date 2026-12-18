@@ -2,6 +2,11 @@
 
 All notable releases of **OpenDWS-200** (Firmware + **OpenDWS-200 Studio**).
 
+## [v1.2.5] — Bilingual Firmware UI (English / German) & Printable PDF Manuals
+- **Bilingual Firmware UI (`EN / DE`) with 4bpp German Umlauts (`tools/gen_fonts.py`, `src/font_aa.c`, `src/ui.c`):** Added German umlaut glyphs (`Ä Ö Ü ä ö ü ß`, mapped to `0x80..0x86`) across all proportional 4bpp UI fonts (`28.8 KB` total font data, `0 B` extra SRAM) and localized all station screens (`MAIN Clean/Pro`, `STANDBY`, `GRAPH`, `SETTINGS/MENÜ`, `NO TIP!/KEIN TIP!`, `BAD TIP!/DEFEKT!`, status pills, and bottom button labels).
+- **Backwards-Compatible `ui_lang` Setting & Live Menu Switcher (`src/settings.h`, `src/menu.c`):** Repurposed the unused `reserved` byte in `opendws_settings_t` (`SETTINGS_VERSION = 6`) as `ui_lang` (`UI_LANG_EN = 0`, `UI_LANG_DE = 1`), preserving existing Flash calibration and presets, and added a 1-click **`Language` / `Sprache`** (`ENGLISH` ↔ `DEUTSCH`) item to the 17-item Settings Menu.
+- **Updated 2-Page A4 PDF User Manuals (`docs/OpenDWS-200_User_Manual.pdf`, `docs/OpenDWS-200_Bedienungsanleitung.pdf`):** Updated both English and German manuals and README previews to cover all 17 menu items including `Language / Sprache`.
+
 ## [v1.2.1] — Flicker-Free Settings Menu & Single-Pass Atomic UI Rendering
 - **Single-Pass Atomic Menu Rows & Scrollbar (`src/gfx.c`, `src/gfx.h`):** Added `gfx_draw_row_box()` and `gfx_draw_vscrollbar()`, which composite the rounded card background, border, anti-aliased left label, and right value (or scrollbar track + thumb) into the 2.5 KB SRAM strip buffer before each SPI blit — completely eliminating the 10 Hz erase-then-draw flash on the ST7789V TFT.
 - **Dirty-Tracked Settings Menu Updates (`src/ui.c`):** Added per-row, header, scrollbar, and button FNV-1a dirty tracking in `ui_draw_menu_dynamic()`. Idle frames in the Settings menu now perform zero row/scrollbar/button SPI writes, and scrolling or editing only re-blits the changed row(s) atomically.
