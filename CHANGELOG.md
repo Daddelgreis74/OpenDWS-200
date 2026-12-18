@@ -2,6 +2,11 @@
 
 All notable releases of **OpenDWS-200** (Firmware + **OpenDWS-200 Studio**).
 
+## [v1.2.6] — Smooth PWM-Averaged Heater Current Telemetry
+- **Alias-Free Heater Current in Firmware (`src/heater.h`, `src/heater.c`):** Eliminated 100 Hz ON/OFF-slot aliasing on `cur_ma` by tracking resting zero-offset (`cur_zero_mv`) in OFF slots without overwriting live current, smoothing active pulse current (`pulse_cur_ma`), and computing PWM time-averaged current via a 100 Hz EMA (`cur_avg_ma`). All safety trips (`364 µs` short-circuit, overload counter, `cur_peak_ma`) remain raw and unfiltered.
+- **Calm Current & Wattage Filter in PC Studio (`pc-app/src/renderer.js`):** Added `smoothDisplayCurrentMa()` (EMA + `< 30 mA` deadband) for steady `A` and `W` readouts.
+- **Host Regression Test (`tests/test_heater.c`):** Added `#16` verifying smooth, alias-free current telemetry across interleaved ON/OFF slots.
+
 ## [v1.2.5] — Bilingual Firmware UI (English / German) & Printable PDF Manuals
 - **Bilingual Firmware UI (`EN / DE`) with 4bpp German Umlauts (`tools/gen_fonts.py`, `src/font_aa.c`, `src/ui.c`):** Added German umlaut glyphs (`Ä Ö Ü ä ö ü ß`, mapped to `0x80..0x86`) across all proportional 4bpp UI fonts (`28.8 KB` total font data, `0 B` extra SRAM) and localized all station screens (`MAIN Clean/Pro`, `STANDBY`, `GRAPH`, `SETTINGS/MENÜ`, `NO TIP!/KEIN TIP!`, `BAD TIP!/DEFEKT!`, status pills, and bottom button labels).
 - **Backwards-Compatible `ui_lang` Setting & Live Menu Switcher (`src/settings.h`, `src/menu.c`):** Repurposed the unused `reserved` byte in `opendws_settings_t` (`SETTINGS_VERSION = 6`) as `ui_lang` (`UI_LANG_EN = 0`, `UI_LANG_DE = 1`), preserving existing Flash calibration and presets, and added a 1-click **`Language` / `Sprache`** (`ENGLISH` ↔ `DEUTSCH`) item to the 17-item Settings Menu.

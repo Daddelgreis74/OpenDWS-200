@@ -2,7 +2,7 @@
 
 [![Build & Release](https://github.com/Daddelgreis74/OpenDWS-200/actions/workflows/build-and-release.yml/badge.svg)](https://github.com/Daddelgreis74/OpenDWS-200/actions/workflows/build-and-release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.2.5-10b981.svg)](https://github.com/Daddelgreis74/OpenDWS-200/releases)
+[![Release](https://img.shields.io/badge/Release-v1.2.6-10b981.svg)](https://github.com/Daddelgreis74/OpenDWS-200/releases)
 
 Alternative **open-source bare-metal firmware** and **PC Studio companion app** for the **FNIRSI DWS-200** 200 W precision soldering station (MCU: Artery `AT32F415RCT7`, ARM Cortex-M4 without hardware FPU, `144 MHz`).
 
@@ -72,11 +72,11 @@ Alternative **open-source bare-metal firmware** and **PC Studio companion app** 
 
 ---
 
-## 💻 PC Software (`OpenDWS-200 Studio` · `v1.2.5`)
+## 💻 PC Software (`OpenDWS-200 Studio` · `v1.2.6`)
 
 The [`pc-app/`](pc-app/) directory contains **OpenDWS-200 Studio**, an Electron desktop app matching the Aurora-Dark theme with a custom 3D app/desktop icon, packaged for Windows as both an NSIS installer and a portable executable via [GitHub Releases](../../releases):
 
-- **Direct Download (`v1.2.5`):** Download `OpenDWS-200-Firmware-v1.2.5.bin`, `OpenDWS-200-Studio-Setup-v1.2.5.exe` (Windows installer), and `OpenDWS-200-Studio-Portable-v1.2.5.exe` from [GitHub Releases](../../releases).
+- **Direct Download (`v1.2.6`):** Download `OpenDWS-200-Firmware-v1.2.6.bin`, `OpenDWS-200-Studio-Setup-v1.2.6.exe` (Windows installer), and `OpenDWS-200-Studio-Portable-v1.2.6.exe` from [GitHub Releases](../../releases).
 - **🌍 Multi-Language UI (`EN` / `DE` / `FR`):** Instant top-bar language switcher persisted in `localStorage`, with automatic OS locale detection (**English by default** for international users).
 - **🪟 Windows 11 Snap Layouts & Responsive Split-Screen:** Minimum window size lowered to `480×420` with responsive `@media (max-width: 960px)` stacking (2×2 KPIs + full-width live chart) so you can snap OpenDWS-200 Studio cleanly beside other lab apps (e.g., FNIRSI 2C23T Studio or IPS3608 Studio).
 - **⚡ Compact Updates & Firmware Flash Modal:** 1-click top-bar **`⚡ Updates`** dialog (and clickable `App: v...` status badge) for Studio self-updates and GitHub firmware flashing directly to `BOOTLOADER` with SHA-256 verification, plus a collapsible section for local `.bin` files and optional GitHub tokens.
