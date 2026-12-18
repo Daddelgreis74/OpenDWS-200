@@ -12,8 +12,18 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SRC_DIR = os.path.join(REPO_ROOT, "src")
 
 # Font specs: (id_name, ttf_path, px_size, variation, line_h, baseline_y, char_range)
-# Note: code 0x7F is mapped to U+00B0 (degree symbol '°')
-ASCII_ALL = [chr(c) for c in range(0x20, 0x7F)] + ["\u00b0"]
+# Note: codes 0x7F..0x86 are mapped to U+00B0 ('°') and German umlauts (ÄÖÜäöüß)
+SPECIAL_CHARS = {
+    "\u00b0": 0x7F,
+    "\u00c4": 0x80,  # Ä
+    "\u00d6": 0x81,  # Ö
+    "\u00dc": 0x82,  # Ü
+    "\u00e4": 0x83,  # ä
+    "\u00f6": 0x84,  # ö
+    "\u00fc": 0x85,  # ü
+    "\u00df": 0x86,  # ß
+}
+ASCII_ALL = [chr(c) for c in range(0x20, 0x7F)] + list(SPECIAL_CHARS.keys())
 HERO_CHARS = list(" 0123456789-OPEN!C") + ["\u00b0"]
 
 
@@ -78,7 +88,7 @@ def rasterize_font(font, line_h, chars, monospace_digits=True):
 
     glyphs = {}
     for ch in chars:
-        code = 0x7F if ch == "\u00b0" else ord(ch)
+        code = SPECIAL_CHARS.get(ch, ord(ch))
         raw_adv = max(1, int(round(pd.textlength(ch, font=big_font) / s)))
         adv = digit_adv if (monospace_digits and ch in "0123456789") else raw_adv
 
@@ -237,7 +247,7 @@ def generate_fonts():
         glyphs = rasterize_font(f, lh, chars, monospace_digits=True)
         blob = []
         meta = []
-        for code in range(0x20, 0x80):
+        for code in range(0x20, 0x87):
             if code in glyphs:
                 gw, gh, xo, yo, adv, packed = glyphs[code]
                 off = len(blob)
@@ -260,6 +270,13 @@ def generate_fonts():
 
 #define FONT_DEG_CHAR "\\x7F"
 #define FONT_DEG_CODE 0x7Fu
+#define FONT_AE_UP    "\\x80"
+#define FONT_OE_UP    "\\x81"
+#define FONT_UE_UP    "\\x82"
+#define FONT_AE_LO    "\\x83"
+#define FONT_OE_LO    "\\x84"
+#define FONT_UE_LO    "\\x85"
+#define FONT_SZ       "\\x86"
 
 typedef enum {
     FONT_ID_TINY  = 1, /* 10px proportional bold UI / pills / captions */
@@ -292,7 +309,7 @@ const uint8_t *font_aa_get_glyph(uint8_t font_id, char ch, font_aa_glyph_t *out_
             fc.write(f"static const uint8_t g_font_{name}_data[] = {{\n")
             fc.write(format_c_bytes(blob if blob else [0]))
             fc.write("\n};\n\n")
-            fc.write(f"static const font_aa_glyph_t g_font_{name}_meta[96] = {{\n")
+            fc.write(f"static const font_aa_glyph_t g_font_{name}_meta[103] = {{\n")
             for i, (off, gw, gh, xo, yo, adv) in enumerate(meta):
                 fc.write(f"    {{ {off}u, {gw}u, {gh}u, {xo}, {yo}, {adv}u }}, /* 0x{0x20 + i:02X} */\n")
             fc.write("};\n\n")
@@ -355,7 +372,7 @@ const uint8_t *font_aa_get_glyph(uint8_t font_id, char ch, font_aa_glyph_t *out_
     select_font(font_id, &table, &data, &h);
 
     uint8_t uc = (uint8_t)ch;
-    if (uc < 0x20u || uc > 0x7Fu) {
+    if (uc < 0x20u || uc > 0x86u) {
         uc = (uint8_t)' ';
     }
     const font_aa_glyph_t *g = &table[uc - 0x20u];

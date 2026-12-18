@@ -2,6 +2,7 @@
 
 #include "app_config.h"
 #include "fmt.h"
+#include "font_aa.h"
 #include "input.h"
 
 void menu_init(menu_state_t *m) {
@@ -111,6 +112,11 @@ static uint32_t adjust_item(menu_item_t item, opendws_settings_t *s, uint8_t is_
         s->ui_theme = (uint8_t)next;
         return MENU_ACT_NONE;
     }
+    case MENU_ITEM_UI_LANG:
+        s->ui_lang = (s->ui_lang == (uint8_t)UI_LANG_DE)
+                         ? (uint8_t)UI_LANG_EN
+                         : (uint8_t)UI_LANG_DE;
+        return MENU_ACT_NONE;
     case MENU_ITEM_BUZZER:
         s->buzzer_en = s->buzzer_en ? 0u : 1u;
         return MENU_ACT_NONE;
@@ -169,7 +175,7 @@ uint32_t menu_handle_key(
             return MENU_ACT_SAVE_FLASH | MENU_ACT_BEEP_OK;
         }
         if (item == MENU_ITEM_SLEEP_EN || item == MENU_ITEM_STANDBY_SCR ||
-            item == MENU_ITEM_UI_LAYOUT ||
+            item == MENU_ITEM_UI_LAYOUT || item == MENU_ITEM_UI_LANG ||
             item == MENU_ITEM_BUZZER || item == MENU_ITEM_STREAM) {
             m->editing = 0u;
             return adjust_item(item, s, is_f245, 1) | MENU_ACT_BEEP_OK;
@@ -205,24 +211,32 @@ uint32_t menu_handle_key(
     return MENU_ACT_NONE;
 }
 
-const char *menu_item_label(menu_item_t item, uint8_t is_f245) {
+const char *menu_item_label(menu_item_t item, uint8_t is_f245, uint8_t ui_lang) {
+    uint8_t de = (ui_lang == (uint8_t)UI_LANG_DE) ? 1u : 0u;
     switch (item) {
-    case MENU_ITEM_SLEEP_TEMP:  return "Sleep Temp";
-    case MENU_ITEM_SLEEP_EN:    return "Auto Stand";
-    case MENU_ITEM_STANDBY_SCR: return "Standby Screen";
-    case MENU_ITEM_AUTO_OFF:    return "Auto Off";
-    case MENU_ITEM_PRESET1:    return "Preset CH1";
-    case MENU_ITEM_PRESET2:    return "Preset CH2";
-    case MENU_ITEM_PRESET3:    return "Preset CH3";
-    case MENU_ITEM_CAL_150:    return is_f245 ? "Cal 150 (F245)" : "Cal 150 (F210)";
-    case MENU_ITEM_CAL_250:    return is_f245 ? "Cal 250 (F245)" : "Cal 250 (F210)";
-    case MENU_ITEM_CAL_350:    return is_f245 ? "Cal 350 (F245)" : "Cal 350 (F210)";
-    case MENU_ITEM_BACKLIGHT:  return "Backlight";
-    case MENU_ITEM_UI_LAYOUT:  return "UI Layout";
-    case MENU_ITEM_UI_THEME:   return "Color Theme";
-    case MENU_ITEM_BUZZER:     return "Buzzer";
-    case MENU_ITEM_STREAM:     return "USB Stream";
-    case MENU_ITEM_SAVE:       return "Save to Flash";
+    case MENU_ITEM_SLEEP_TEMP:  return de ? "Ruhetemp." : "Sleep Temp";
+    case MENU_ITEM_SLEEP_EN:    return de ? "Auto-St" FONT_AE_LO "nder" : "Auto Stand";
+    case MENU_ITEM_STANDBY_SCR: return de ? "Standby-Ansicht" : "Standby Screen";
+    case MENU_ITEM_AUTO_OFF:    return de ? "Auto-Aus" : "Auto Off";
+    case MENU_ITEM_PRESET1:    return de ? "Speicher CH1" : "Preset CH1";
+    case MENU_ITEM_PRESET2:    return de ? "Speicher CH2" : "Preset CH2";
+    case MENU_ITEM_PRESET3:    return de ? "Speicher CH3" : "Preset CH3";
+    case MENU_ITEM_CAL_150:
+        if (de) return is_f245 ? "Kal 150 (F245)" : "Kal 150 (F210)";
+        return is_f245 ? "Cal 150 (F245)" : "Cal 150 (F210)";
+    case MENU_ITEM_CAL_250:
+        if (de) return is_f245 ? "Kal 250 (F245)" : "Kal 250 (F210)";
+        return is_f245 ? "Cal 250 (F245)" : "Cal 250 (F210)";
+    case MENU_ITEM_CAL_350:
+        if (de) return is_f245 ? "Kal 350 (F245)" : "Kal 350 (F210)";
+        return is_f245 ? "Cal 350 (F245)" : "Cal 350 (F210)";
+    case MENU_ITEM_BACKLIGHT:  return de ? "Helligkeit" : "Backlight";
+    case MENU_ITEM_UI_LAYOUT:  return de ? "Ansicht" : "UI Layout";
+    case MENU_ITEM_UI_THEME:   return de ? "Farbschema" : "Color Theme";
+    case MENU_ITEM_UI_LANG:    return de ? "Sprache" : "Language";
+    case MENU_ITEM_BUZZER:     return de ? "Summer" : "Buzzer";
+    case MENU_ITEM_STREAM:     return de ? "USB-Stream" : "USB Stream";
+    case MENU_ITEM_SAVE:       return de ? "In Flash sichern" : "Save to Flash";
     default:                   return "";
     }
 }
@@ -239,13 +253,16 @@ void menu_format_value(
     buf[0] = '\0';
     if (s == NULL) return;
 
+    uint8_t de = (s->ui_lang == (uint8_t)UI_LANG_DE) ? 1u : 0u;
+    const char *lbl_on = de ? "EIN" : "ON";
+    const char *lbl_off = de ? "AUS" : "OFF";
     char num[16];
     size_t p = 0u;
 
     switch (item) {
     case MENU_ITEM_SLEEP_TEMP:
         if (s->sleep_temp_c == 0u) {
-            (void)fmt_append_str(buf, p, cap, "OFF (0W)");
+            (void)fmt_append_str(buf, p, cap, de ? "AUS (0W)" : "OFF (0W)");
         } else {
             fmt_uint_pad(num, sizeof(num), s->sleep_temp_c, 1u, '0');
             p = fmt_append_str(buf, p, cap, num);
@@ -253,14 +270,14 @@ void menu_format_value(
         }
         break;
     case MENU_ITEM_SLEEP_EN:
-        (void)fmt_append_str(buf, p, cap, s->sleep_en ? "ON" : "OFF");
+        (void)fmt_append_str(buf, p, cap, s->sleep_en ? lbl_on : lbl_off);
         break;
     case MENU_ITEM_STANDBY_SCR:
-        (void)fmt_append_str(buf, p, cap, s->standby_screen_en ? "ON" : "OFF");
+        (void)fmt_append_str(buf, p, cap, s->standby_screen_en ? lbl_on : lbl_off);
         break;
     case MENU_ITEM_AUTO_OFF:
         if (s->auto_off_min == 0u) {
-            (void)fmt_append_str(buf, p, cap, "OFF");
+            (void)fmt_append_str(buf, p, cap, lbl_off);
         } else {
             fmt_uint_pad(num, sizeof(num), s->auto_off_min, 1u, '0');
             p = fmt_append_str(buf, p, cap, num);
@@ -304,14 +321,21 @@ void menu_format_value(
         default:              (void)fmt_append_str(buf, p, cap, "AURORA DARK"); break;
         }
         break;
+    case MENU_ITEM_UI_LANG:
+        (void)fmt_append_str(buf, p, cap, de ? "DEUTSCH" : "ENGLISH");
+        break;
     case MENU_ITEM_BUZZER:
-        (void)fmt_append_str(buf, p, cap, s->buzzer_en ? "ON" : "OFF");
+        (void)fmt_append_str(buf, p, cap, s->buzzer_en ? lbl_on : lbl_off);
         break;
     case MENU_ITEM_STREAM:
-        (void)fmt_append_str(buf, p, cap, s->stream_enabled ? "ON" : "OFF");
+        (void)fmt_append_str(buf, p, cap, s->stream_enabled ? lbl_on : lbl_off);
         break;
     case MENU_ITEM_SAVE:
-        (void)fmt_append_str(buf, p, cap, saved_toast ? "SAVED!" : "[PRESS OK]");
+        if (saved_toast) {
+            (void)fmt_append_str(buf, p, cap, de ? "GESPEICHERT!" : "SAVED!");
+        } else {
+            (void)fmt_append_str(buf, p, cap, de ? "[OK DR" FONT_UE_UP "CKEN]" : "[PRESS OK]");
+        }
         break;
     default:
         break;

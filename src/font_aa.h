@@ -4,6 +4,13 @@
 
 #define FONT_DEG_CHAR "\x7F"
 #define FONT_DEG_CODE 0x7Fu
+#define FONT_AE_UP    "\x80"
+#define FONT_OE_UP    "\x81"
+#define FONT_UE_UP    "\x82"
+#define FONT_AE_LO    "\x83"
+#define FONT_OE_LO    "\x84"
+#define FONT_UE_LO    "\x85"
+#define FONT_SZ       "\x86"
 
 typedef enum {
     FONT_ID_TINY  = 1, /* 10px proportional bold UI / pills / captions */

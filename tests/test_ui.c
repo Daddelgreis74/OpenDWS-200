@@ -214,6 +214,31 @@ int main(void) {
     st.settings.ui_theme = (uint8_t)UI_THEME_AURORA;
     st.settings.ui_layout = (uint8_t)UI_LAYOUT_CLEAN;
 
+    /* Verify German UI localization across all screens */
+    st.settings.ui_lang = (uint8_t)UI_LANG_DE;
+    ui_draw_dynamic(&sst.snap, &inp, &st);
+    st.settings.ui_layout = (uint8_t)UI_LAYOUT_PRO;
+    ui_draw_dynamic(&sst.snap, &inp, &st);
+    st.menu.open = 1u;
+    ui_draw_dynamic(&sst.snap, &inp, &st);
+    st.menu.open = 0u;
+    st.graph_mode = 1u;
+    ui_draw_dynamic(&sst.snap, &inp, &st);
+    st.graph_mode = 0u;
+    st.settings.standby_screen_en = 1u;
+    st.hst.state = HEATER_SLEEP;
+    ui_draw_dynamic(&sst.snap, &inp, &st);
+    st.hst.state = HEATER_FAULT;
+    st.hst.fault_mask = FAULT_OPEN_TIP;
+    ui_draw_dynamic(&sst.snap, &inp, &st);
+    st.hst.fault_mask = FAULT_OVERCURRENT;
+    ui_draw_dynamic(&sst.snap, &inp, &st);
+    st.settings.ui_lang = (uint8_t)UI_LANG_EN;
+    st.settings.ui_layout = (uint8_t)UI_LAYOUT_CLEAN;
+    st.settings.standby_screen_en = 0u;
+    st.hst.state = HEATER_HEATING;
+    st.hst.fault_mask = FAULT_NONE;
+
     /* Verify display temperature smoothing + hysteresis filter eliminates flicker */
     ui_temp_filter_t tf;
     ui_temp_filter_init(&tf);

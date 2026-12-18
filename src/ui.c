@@ -123,8 +123,13 @@ static const ui_palette_t g_palettes[UI_THEME_COUNT] = {
 static uint8_t g_rendered_screen_mode = 0xFFu;
 static uint8_t g_rendered_theme = 0xFFu;
 static uint8_t g_rendered_layout = 0xFFu;
+static uint8_t g_rendered_lang = 0xFFu;
 static uint8_t g_rendered_preset_idx = 0xFEu;
 static uint16_t g_rendered_presets[3] = { 0u, 0u, 0u };
+
+static const char *tr(uint8_t lang, const char *en, const char *de) {
+    return (lang == (uint8_t)UI_LANG_DE) ? de : en;
+}
 
 /* Menu dirty-tracking: rows / header / scrollbar only re-blit when content changes */
 static uint32_t g_menu_row_sig[MENU_VISIBLE_ROWS];
@@ -263,6 +268,7 @@ static size_t append_ma_as_amps(char *buf, size_t pos, size_t cap, int32_t ma, u
 static void pick_state_style(
     const ui_palette_t *p,
     const heater_status_t *h,
+    uint8_t lang,
     const char **label,
     uint16_t *fg,
     uint16_t *bg,
@@ -278,12 +284,12 @@ static void pick_state_style(
     if (h->state == HEATER_HEATING) {
         int32_t diff = (int32_t)h->active_target_c * 10 - h->tip_deci_c;
         if (diff >= -30 && diff <= 30) {
-            *label = "READY";
+            *label = tr(lang, "READY", "BEREIT");
             *fg = p->emerald;
             *bg = p->emerald_bg;
             *icon = ICON_CHECK_12;
         } else {
-            *label = "HEATING";
+            *label = tr(lang, "HEATING", "HEIZEN");
             *fg = p->orange;
             *bg = p->orange_bg;
             *icon = ICON_FLAME_12;
@@ -291,14 +297,14 @@ static void pick_state_style(
         return;
     }
     if (h->state == HEATER_SLEEP) {
-        *label = "SLEEP";
+        *label = tr(lang, "SLEEP", "SCHLAF");
         *fg = p->cyan;
         *bg = p->cyan_bg;
         *icon = ICON_NONE;
         return;
     }
     if (h->state == HEATER_PROBE) {
-        *label = "PROBE";
+        *label = tr(lang, "PROBE", "PR" FONT_UE_UP "FEN");
         *fg = p->cyan;
         *bg = p->cyan_bg;
         *icon = ICON_NONE;
@@ -349,7 +355,7 @@ static void draw_main_header_badges(
 ) {
     const heater_status_t *h = &st->hst;
     if (st->power_off_pending != 0u) {
-        gfx_draw_pill(72u, 5u, 92u, 18u, 9u, ICON_ALERT_12, "POWER OFF", p->red, p->red_bg, p->red, p->card, FONT_ID_TINY);
+        gfx_draw_pill(72u, 5u, 92u, 18u, 9u, ICON_ALERT_12, tr(st->settings.ui_lang, "POWER OFF", "AUSSCHALTEN"), p->red, p->red_bg, p->red, p->card, FONT_ID_TINY);
     } else {
         gfx_draw_pill(72u, 5u, 92u, 18u, 9u, st_icon, st_label, st_fg, st_bg, st_fg, p->card, FONT_ID_TINY);
     }
@@ -392,7 +398,7 @@ static void draw_bottom_buttons(
 
 /* ==================== STATIC SCREEN FRAMES ==================== */
 
-static void ui_draw_main_clean_static(const ui_palette_t *p) {
+static void ui_draw_main_clean_static(const ui_palette_t *p, uint8_t lang) {
     gfx_fill_rect(0u, 0u, LCD_WIDTH, LCD_HEIGHT, p->bg);
     draw_header_bar_static(p, "OpenDWS", ICON_NONE);
 
@@ -400,18 +406,18 @@ static void ui_draw_main_clean_static(const ui_palette_t *p) {
     gfx_draw_round_rect(8u, 34u, 304u, 113u, 8u, p->card, p->border, p->bg, 1u);
     /* Right info wells inside Hero Card */
     gfx_draw_round_rect(186u, 42u, 118u, 31u, 6u, p->card2, p->border, p->card, 1u);
-    gfx_draw_text_box(194u, 44u, 56u, 12u, "SETPOINT", p->muted, p->card2, FONT_ID_TINY, GFX_ALIGN_LEFT);
+    gfx_draw_text_box(194u, 44u, 56u, 12u, tr(lang, "SETPOINT", "SOLLWERT"), p->muted, p->card2, FONT_ID_TINY, GFX_ALIGN_LEFT);
 
     gfx_draw_round_rect(186u, 77u, 118u, 31u, 6u, p->card2, p->border, p->card, 1u);
-    gfx_draw_text_box(194u, 79u, 56u, 12u, "OUTPUT", p->muted, p->card2, FONT_ID_TINY, GFX_ALIGN_LEFT);
+    gfx_draw_text_box(194u, 79u, 56u, 12u, tr(lang, "OUTPUT", "AUSGANG"), p->muted, p->card2, FONT_ID_TINY, GFX_ALIGN_LEFT);
 
-    gfx_draw_text_box(25u, 114u, 60u, 12u, "POWER", p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
+    gfx_draw_text_box(25u, 114u, 60u, 12u, tr(lang, "POWER", "LEISTUNG"), p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
 
     draw_bottom_bar_static(p);
     g_rendered_preset_idx = 0xFEu; /* Force preset cards render */
 }
 
-static void ui_draw_main_pro_static(const ui_palette_t *p) {
+static void ui_draw_main_pro_static(const ui_palette_t *p, uint8_t lang) {
     gfx_fill_rect(0u, 0u, LCD_WIDTH, LCD_HEIGHT, p->bg);
     draw_header_bar_static(p, "OpenDWS", ICON_NONE);
 
@@ -421,26 +427,26 @@ static void ui_draw_main_pro_static(const ui_palette_t *p) {
 
     /* Bottom-left Sparkline Card */
     gfx_draw_round_rect(8u, 138u, 167u, 69u, 7u, p->card, p->border, p->bg, 1u);
-    gfx_draw_text_box(16u, 141u, 92u, 12u, "TEMP CURVE", p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
+    gfx_draw_text_box(16u, 141u, 92u, 12u, tr(lang, "TEMP CURVE", "TEMP-KURVE"), p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
     gfx_draw_rect(14u, 155u, 154u, 46u, p->border);
 
     /* Bottom-right Presets Card */
     gfx_draw_round_rect(180u, 138u, 132u, 69u, 7u, p->card, p->border, p->bg, 1u);
-    gfx_draw_text_box(188u, 141u, 68u, 12u, "PRESETS", p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
+    gfx_draw_text_box(188u, 141u, 68u, 12u, tr(lang, "PRESETS", "SPEICHER"), p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
 
     draw_bottom_bar_static(p);
     g_rendered_preset_idx = 0xFEu;
 }
 
-static void ui_draw_menu_static(const ui_palette_t *p) {
+static void ui_draw_menu_static(const ui_palette_t *p, uint8_t lang) {
     gfx_fill_rect(0u, 0u, LCD_WIDTH, LCD_HEIGHT, p->bg);
-    draw_header_bar_static(p, "SETTINGS", ICON_GEAR_16);
+    draw_header_bar_static(p, tr(lang, "SETTINGS", "MEN" FONT_UE_UP), ICON_GEAR_16);
     gfx_draw_round_rect(8u, 34u, 304u, 173u, 8u, p->card, p->border, p->bg, 1u);
     draw_bottom_bar_static(p);
     menu_invalidate_cache();
 }
 
-static void ui_draw_graph_static(const ui_palette_t *p) {
+static void ui_draw_graph_static(const ui_palette_t *p, uint8_t lang) {
     gfx_fill_rect(0u, 0u, LCD_WIDTH, LCD_HEIGHT, p->bg);
     draw_header_bar_static(p, "OpenDWS", ICON_NONE);
 
@@ -451,7 +457,7 @@ static void ui_draw_graph_static(const ui_palette_t *p) {
     gfx_draw_round_rect(8u, 71u, 304u, 137u, 8u, p->card, p->border, p->bg, 1u);
     gfx_draw_icon(15u, 75u, ICON_CHART_12, p->cyan, p->card);
     gfx_draw_text_box(31u, 75u, 54u, 12u, "TEMP " FONT_DEG_CHAR "C", p->cyan, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
-    gfx_draw_text_box(236u, 75u, 66u, 12u, "POWER %", p->amber, p->card, FONT_ID_TINY, GFX_ALIGN_RIGHT);
+    gfx_draw_text_box(236u, 75u, 66u, 12u, tr(lang, "POWER %", "LEIST. %"), p->amber, p->card, FONT_ID_TINY, GFX_ALIGN_RIGHT);
 
     /* Plot border (248x106 plot area inside) */
     gfx_draw_rect(34u, 91u, 250u, 108u, p->border);
@@ -475,7 +481,7 @@ static void ui_draw_standby_static(const ui_palette_t *p) {
     draw_bottom_bar_static(p);
 }
 
-static void ui_draw_notip_static(const ui_palette_t *p) {
+static void ui_draw_notip_static(const ui_palette_t *p, uint8_t lang) {
     gfx_fill_rect(0u, 0u, LCD_WIDTH, LCD_HEIGHT, p->bg);
     draw_header_bar_static(p, "OpenDWS", ICON_NONE);
 
@@ -486,8 +492,8 @@ static void ui_draw_notip_static(const ui_palette_t *p) {
     gfx_draw_icon(29u, 53u, ICON_ALERT_32, p->amber, p->amber_bg);
 
     /* Title */
-    gfx_draw_text_box(78u, 46u, 158u, 28u, "NO TIP!", p->red, p->red_bg, FONT_ID_TITLE, GFX_ALIGN_LEFT);
-    gfx_draw_text_box(78u, 74u, 158u, 16u, "KEINE SPITZE!", p->text, p->red_bg, FONT_ID_UI, GFX_ALIGN_LEFT);
+    gfx_draw_text_box(78u, 46u, 158u, 28u, tr(lang, "NO TIP!", "KEIN TIP!"), p->red, p->red_bg, FONT_ID_TITLE, GFX_ALIGN_LEFT);
+    gfx_draw_text_box(78u, 74u, 158u, 16u, tr(lang, "CARTRIDGE MISSING", "KEINE SPITZE!"), p->text, p->red_bg, FONT_ID_UI, GFX_ALIGN_LEFT);
 
     /* Right disconnected cartridge icon badge */
     gfx_draw_round_rect(244u, 46u, 54u, 46u, 10u, p->card, p->red, p->red_bg, 1u);
@@ -497,18 +503,20 @@ static void ui_draw_notip_static(const ui_palette_t *p) {
 
     /* Static diagnostic chip frames + captions (values updated flicker-free in dynamic) */
     static const uint16_t cx[3] = { 22u, 116u, 210u };
-    static const char *const titles[3] = { "RAIL", "TC ADC", "ALARM" };
+    const char *const titles_en[3] = { "RAIL", "TC ADC", "ALARM" };
+    const char *const titles_de[3] = { "SPANNUNG", "TC ADC", "ALARM" };
+    const char *const *titles = (lang == (uint8_t)UI_LANG_DE) ? titles_de : titles_en;
     for (uint32_t i = 0u; i < 3u; ++i) {
         gfx_draw_round_rect(cx[i], 114u, 88u, 38u, 6u, p->card, p->border, p->red_bg, 1u);
         gfx_draw_text_box(cx[i], 117u, 88u, 12u, titles[i], p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
     }
 
-    gfx_draw_pill(22u, 162u, 276u, 30u, 15u, ICON_ALERT_12, "INSERT CARTRIDGE INTO HANDLE", p->amber, p->amber_bg, p->amber, p->red_bg, FONT_ID_TINY);
+    gfx_draw_pill(22u, 162u, 276u, 30u, 15u, ICON_ALERT_12, tr(lang, "INSERT CARTRIDGE INTO HANDLE", "SPITZE IN HANDST" FONT_UE_UP "CK EINSETZEN"), p->amber, p->amber_bg, p->amber, p->red_bg, FONT_ID_TINY);
 
     draw_bottom_bar_static(p);
 }
 
-static void ui_draw_badtip_static(const ui_palette_t *p) {
+static void ui_draw_badtip_static(const ui_palette_t *p, uint8_t lang) {
     gfx_fill_rect(0u, 0u, LCD_WIDTH, LCD_HEIGHT, p->bg);
     draw_header_bar_static(p, "OpenDWS", ICON_NONE);
 
@@ -519,7 +527,7 @@ static void ui_draw_badtip_static(const ui_palette_t *p) {
     gfx_draw_icon(29u, 53u, ICON_BOLT_32, p->amber, p->amber_bg);
 
     /* Title */
-    gfx_draw_text_box(78u, 46u, 158u, 28u, "BAD TIP!", p->red, p->red_bg, FONT_ID_TITLE, GFX_ALIGN_LEFT);
+    gfx_draw_text_box(78u, 46u, 158u, 28u, tr(lang, "BAD TIP!", "DEFEKT!"), p->red, p->red_bg, FONT_ID_TITLE, GFX_ALIGN_LEFT);
 
     /* Right broken soldering tip icon badge */
     gfx_draw_round_rect(244u, 46u, 54u, 46u, 10u, p->card, p->red, p->red_bg, 1u);
@@ -529,13 +537,15 @@ static void ui_draw_badtip_static(const ui_palette_t *p) {
 
     /* Static diagnostic chip frames + captions */
     static const uint16_t cx[3] = { 22u, 116u, 210u };
-    static const char *const titles[3] = { "TEMP", "PEAK", "RAIL" };
+    const char *const titles_en[3] = { "TEMP", "PEAK", "RAIL" };
+    const char *const titles_de[3] = { "TEMP", "SPITZE", "RAIL" };
+    const char *const *titles = (lang == (uint8_t)UI_LANG_DE) ? titles_de : titles_en;
     for (uint32_t i = 0u; i < 3u; ++i) {
         gfx_draw_round_rect(cx[i], 114u, 88u, 38u, 6u, p->card, p->border, p->red_bg, 1u);
         gfx_draw_text_box(cx[i], 117u, 88u, 12u, titles[i], p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
     }
 
-    gfx_draw_pill(22u, 162u, 276u, 30u, 15u, ICON_ALERT_12, "REPLACE TIP TO RESET  |  OR CLR", p->amber, p->amber_bg, p->amber, p->red_bg, FONT_ID_TINY);
+    gfx_draw_pill(22u, 162u, 276u, 30u, 15u, ICON_ALERT_12, tr(lang, "REPLACE TIP TO RESET  |  OR CLR", "SPITZE TAUSCHEN  |  ODER CLR"), p->amber, p->amber_bg, p->amber, p->red_bg, FONT_ID_TINY);
 
     draw_bottom_bar_static(p);
 }
@@ -545,24 +555,27 @@ void ui_draw_static(void) {
     g_rendered_screen_mode = 0u;
     g_rendered_theme = (uint8_t)UI_THEME_AURORA;
     g_rendered_layout = (uint8_t)UI_LAYOUT_CLEAN;
-    ui_draw_main_clean_static(p);
+    g_rendered_lang = (uint8_t)UI_LANG_EN;
+    ui_draw_main_clean_static(p, (uint8_t)UI_LANG_EN);
 }
 
 /* ==================== DYNAMIC SCREEN UPDATERS ==================== */
 
 static void ui_draw_menu_dynamic(const ui_palette_t *p, const input_state_t *inp, const ui_status_t *st) {
     const heater_status_t *h = &st->hst;
+    uint8_t lang = st->settings.ui_lang;
     char line[32];
     char num[16];
 
     const char *st_label;
     uint16_t st_fg, st_bg;
     icon_id_t st_icon;
-    pick_state_style(p, h, &st_label, &st_fg, &st_bg, &st_icon);
+    pick_state_style(p, h, lang, &st_label, &st_fg, &st_bg, &st_icon);
     (void)st_icon;
 
     int16_t disp_c = ui_display_temp_c(st);
     uint32_t hdr_sig = 2166136261u;
+    hdr_sig = sig_mix(hdr_sig, lang);
     hdr_sig = sig_mix(hdr_sig, st->power_off_pending);
     hdr_sig = sig_mix(hdr_sig, (uint32_t)(h->fault_mask & FAULT_OPEN_TIP));
     hdr_sig = sig_mix(hdr_sig, (uint32_t)disp_c);
@@ -575,9 +588,9 @@ static void ui_draw_menu_dynamic(const ui_palette_t *p, const input_state_t *inp
     if (hdr_sig != g_menu_hdr_sig) {
         g_menu_hdr_sig = hdr_sig;
         if (st->power_off_pending != 0u) {
-            gfx_draw_pill(96u, 5u, 94u, 18u, 9u, ICON_ALERT_12, "POWER OFF", p->red, p->red_bg, p->red, p->card, FONT_ID_TINY);
+            gfx_draw_pill(96u, 5u, 94u, 18u, 9u, ICON_ALERT_12, tr(lang, "POWER OFF", "AUSSCHALTEN"), p->red, p->red_bg, p->red, p->card, FONT_ID_TINY);
         } else if ((h->fault_mask & FAULT_OPEN_TIP) != 0u) {
-            gfx_draw_pill(96u, 5u, 94u, 18u, 9u, ICON_ALERT_12, "NO TIP!", p->red, p->red_bg, p->red, p->card, FONT_ID_TINY);
+            gfx_draw_pill(96u, 5u, 94u, 18u, 9u, ICON_ALERT_12, tr(lang, "NO TIP!", "KEIN TIP!"), p->red, p->red_bg, p->red, p->card, FONT_ID_TINY);
         } else {
             size_t pos = 0u;
             fmt_uint_pad(num, sizeof(num), (uint32_t)disp_c, 1u, '0');
@@ -623,7 +636,7 @@ static void ui_draw_menu_dynamic(const ui_palette_t *p, const input_state_t *inp
             fg_val = p->emerald;
         }
 
-        const char *lbl = menu_item_label((menu_item_t)idx, h->is_f245);
+        const char *lbl = menu_item_label((menu_item_t)idx, h->is_f245, lang);
         char raw_val[24];
         menu_format_value((menu_item_t)idx, &st->settings, h->is_f245, st->save_toast_active, raw_val, sizeof(raw_val));
         char disp_val[30];
@@ -636,6 +649,7 @@ static void ui_draw_menu_dynamic(const ui_palette_t *p, const input_state_t *inp
         }
 
         uint32_t row_sig = 2166136261u;
+        row_sig = sig_mix(row_sig, lang);
         row_sig = sig_mix(row_sig, idx);
         row_sig = sig_mix(row_sig, (uint32_t)selected | ((uint32_t)editing << 1));
         row_sig = sig_mix(row_sig, fg_val);
@@ -668,13 +682,17 @@ static void ui_draw_menu_dynamic(const ui_palette_t *p, const input_state_t *inp
         gfx_draw_vscrollbar(303u, track_y, 4u, track_h, thumb_y_rel, thumb_h, p->well, p->cyan, p->card);
     }
 
-    uint32_t btn_sig = sig_mix(sig_mix(2166136261u, st->menu.editing), inp->held_mask);
+    uint32_t btn_sig = sig_mix(sig_mix(sig_mix(2166136261u, lang), st->menu.editing), inp->held_mask);
     if (btn_sig == 0u) btn_sig = 1u;
     if (btn_sig != g_menu_btn_sig) {
         g_menu_btn_sig = btn_sig;
-        const char *const lbl_browse[5] = { "BACK", "UP", "OK", "DOWN", "EXIT" };
-        const char *const lbl_edit[5]   = { "DONE", "-",  "OK", "+",    "EXIT" };
-        const char *const *lbls = st->menu.editing ? lbl_edit : lbl_browse;
+        const char *const lbl_browse_en[5] = { "BACK", "UP", "OK", "DOWN", "EXIT" };
+        const char *const lbl_edit_en[5]   = { "DONE", "-",  "OK", "+",    "EXIT" };
+        const char *const lbl_browse_de[5] = { "ZUR.", "HOCH", "OK", "RUN.", "ENDE" };
+        const char *const lbl_edit_de[5]   = { "FERT.", "-",  "OK", "+",    "ENDE" };
+        const char *const *lbls = (lang == (uint8_t)UI_LANG_DE)
+                                      ? (st->menu.editing ? lbl_edit_de : lbl_browse_de)
+                                      : (st->menu.editing ? lbl_edit_en : lbl_browse_en);
         uint16_t acc_fg = st->menu.editing ? p->amber : p->emerald;
         uint16_t acc_bg = st->menu.editing ? p->amber_bg : p->emerald_bg;
         draw_bottom_buttons(p, inp, lbls, 2u, acc_fg, acc_bg);
@@ -688,19 +706,20 @@ static void ui_draw_graph_dynamic(
     const ui_status_t *st
 ) {
     const heater_status_t *h = &st->hst;
+    uint8_t lang = st->settings.ui_lang;
     char line[64];
     char num[16];
 
     const char *st_label;
     uint16_t st_fg, st_bg;
     icon_id_t st_icon;
-    pick_state_style(p, h, &st_label, &st_fg, &st_bg, &st_icon);
+    pick_state_style(p, h, lang, &st_label, &st_fg, &st_bg, &st_icon);
     draw_main_header_badges(p, st, st_label, st_fg, st_bg, st_icon);
 
     /* Top telemetry card left: live temp + setpoint */
     uint16_t temp_col = pick_temp_color(p, h, st_fg);
     if ((h->fault_mask & FAULT_OPEN_TIP) != 0u) {
-        gfx_draw_text_box(16u, 36u, 62u, 18u, "OPEN!", p->red, p->card, FONT_ID_MED, GFX_ALIGN_LEFT);
+        gfx_draw_text_box(16u, 36u, 62u, 18u, tr(lang, "OPEN!", "OFFEN!"), p->red, p->card, FONT_ID_MED, GFX_ALIGN_LEFT);
     } else {
         size_t pos = 0u;
         fmt_uint_pad(num, sizeof(num), (uint32_t)ui_display_temp_c(st), 1u, '0');
@@ -710,7 +729,7 @@ static void ui_draw_graph_dynamic(
     }
 
     size_t pos = 0u;
-    pos = fmt_append_str(line, pos, sizeof(line), "SET ");
+    pos = fmt_append_str(line, pos, sizeof(line), tr(lang, "SET ", "ZIEL "));
     fmt_uint_pad(num, sizeof(num), h->active_target_c > 0u ? h->active_target_c : h->target_c, 1u, '0');
     pos = fmt_append_str(line, pos, sizeof(line), num);
     (void)fmt_append_str(line, pos, sizeof(line), FONT_DEG_CHAR "C");
@@ -737,10 +756,10 @@ static void ui_draw_graph_dynamic(
 
     /* Center legend setpoint or SAVED! toast */
     if (st->save_toast_active != 0u) {
-        gfx_draw_text_box(100u, 75u, 120u, 12u, "SAVED TO FLASH!", p->emerald, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
+        gfx_draw_text_box(100u, 75u, 120u, 12u, tr(lang, "SAVED TO FLASH!", "GESPEICHERT!"), p->emerald, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
     } else {
         pos = 0u;
-        pos = fmt_append_str(line, pos, sizeof(line), "-- SET ");
+        pos = fmt_append_str(line, pos, sizeof(line), tr(lang, "-- SET ", "-- ZIEL "));
         fmt_uint_pad(num, sizeof(num), h->active_target_c > 0u ? h->active_target_c : h->target_c, 1u, '0');
         pos = fmt_append_str(line, pos, sizeof(line), num);
         (void)fmt_append_str(line, pos, sizeof(line), FONT_DEG_CHAR "C");
@@ -761,9 +780,9 @@ static void ui_draw_graph_dynamic(
     const char *const btn_lbl[5] = {
         non_settle ? "CLR" : "CH",
         "-5" FONT_DEG_CHAR,
-        "MAIN",
+        tr(lang, "MAIN", "HAUPT"),
         "+5" FONT_DEG_CHAR,
-        "MENU"
+        tr(lang, "MENU", "MEN" FONT_UE_UP)
     };
     draw_bottom_buttons(p, inp, btn_lbl, 2u, p->cyan, p->cyan_bg);
 }
@@ -775,10 +794,11 @@ static void ui_draw_notip_dynamic(
     const ui_status_t *st
 ) {
     const heater_status_t *h = &st->hst;
+    uint8_t lang = st->settings.ui_lang;
     char line[32];
     char num[16];
 
-    draw_main_header_badges(p, st, "NO TIP!", p->red, p->red_bg, ICON_ALERT_12);
+    draw_main_header_badges(p, st, tr(lang, "NO TIP!", "KEIN TIP!"), p->red, p->red_bg, ICON_ALERT_12);
 
     /* 3 clean diagnostic chip values (frames & titles drawn once in static) */
     static const uint16_t cx[3] = { 22u, 116u, 210u };
@@ -790,9 +810,12 @@ static void ui_draw_notip_dynamic(
     fmt_uint_pad(num, sizeof(num), snap->tip_avg, 1u, '0');
     gfx_draw_text_box((uint16_t)(cx[1] + 4u), 131u, 80u, 17u, num, p->amber, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
 
-    gfx_draw_text_box((uint16_t)(cx[2] + 4u), 131u, 80u, 17u, st->settings.buzzer_en ? "ON (0W)" : "OFF (0W)", p->text, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
+    const char *alarm_str = (lang == (uint8_t)UI_LANG_DE)
+                                ? (st->settings.buzzer_en ? "EIN (0W)" : "AUS (0W)")
+                                : (st->settings.buzzer_en ? "ON (0W)" : "OFF (0W)");
+    gfx_draw_text_box((uint16_t)(cx[2] + 4u), 131u, 80u, 17u, alarm_str, p->text, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
 
-    const char *const btn_lbl[5] = { "CLR", "-5" FONT_DEG_CHAR, "GRAPH", "+5" FONT_DEG_CHAR, "MENU" };
+    const char *const btn_lbl[5] = { "CLR", "-5" FONT_DEG_CHAR, "GRAPH", "+5" FONT_DEG_CHAR, tr(lang, "MENU", "MEN" FONT_UE_UP) };
     draw_bottom_buttons(p, inp, btn_lbl, 0u, p->red, p->red_bg);
 }
 
@@ -802,20 +825,21 @@ static void ui_draw_badtip_dynamic(
     const ui_status_t *st
 ) {
     const heater_status_t *h = &st->hst;
+    uint8_t lang = st->settings.ui_lang;
     char line[32];
     char num[16];
 
     draw_main_header_badges(p, st, heater_fault_name(h->fault_mask), p->red, p->red_bg, ICON_ALERT_12);
 
-    const char *cause = "TIP FAULT DETECTED";
+    const char *cause = tr(lang, "TIP FAULT DETECTED", "SPITZENFEHLER ERKANNT");
     if ((h->fault_mask & FAULT_OVERCURRENT) != 0u) {
-        cause = "SHORT CIRCUIT DETECTED";
+        cause = tr(lang, "SHORT CIRCUIT DETECTED", "KURZSCHLUSS ERKANNT");
     } else if ((h->fault_mask & FAULT_OVERLOAD) != 0u) {
-        cause = "TIP OVERLOAD DETECTED";
+        cause = tr(lang, "TIP OVERLOAD DETECTED", "SPITZE " FONT_UE_UP "BERLASTET");
     } else if ((h->fault_mask & FAULT_OVERTEMP) != 0u) {
-        cause = "OVERHEAT >480" FONT_DEG_CHAR "C";
+        cause = tr(lang, "OVERHEAT >480" FONT_DEG_CHAR "C", FONT_UE_UP "BERHITZT >480" FONT_DEG_CHAR "C");
     } else if ((h->fault_mask & FAULT_RUNAWAY) != 0u) {
-        cause = "HEATER RUNAWAY FAULT";
+        cause = tr(lang, "HEATER RUNAWAY FAULT", "HEIZFEHLER (RUNAWAY)");
     }
     gfx_draw_text_box(78u, 74u, 162u, 16u, cause, p->text, p->red_bg, FONT_ID_TINY, GFX_ALIGN_LEFT);
 
@@ -835,7 +859,7 @@ static void ui_draw_badtip_dynamic(
     (void)fmt_append_str(line, pos, sizeof(line), " V");
     gfx_draw_text_box((uint16_t)(cx[2] + 4u), 131u, 80u, 17u, line, p->emerald, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
 
-    const char *const btn_lbl[5] = { "CLR", "-5" FONT_DEG_CHAR, "GRAPH", "+5" FONT_DEG_CHAR, "MENU" };
+    const char *const btn_lbl[5] = { "CLR", "-5" FONT_DEG_CHAR, "GRAPH", "+5" FONT_DEG_CHAR, tr(lang, "MENU", "MEN" FONT_UE_UP) };
     draw_bottom_buttons(p, inp, btn_lbl, 0u, p->red, p->red_bg);
 }
 
@@ -845,6 +869,7 @@ static void ui_draw_standby_dynamic(
     const ui_status_t *st
 ) {
     const heater_status_t *h = &st->hst;
+    uint8_t lang = st->settings.ui_lang;
     char line[64];
     char num[16];
 
@@ -854,7 +879,7 @@ static void ui_draw_standby_dynamic(
     gfx_draw_pill(18u, 16u, 58u, 18u, 9u, ICON_IRON_12, h->is_f245 ? "F245" : "F210", hc, hbg, hc, p->card, FONT_ID_TINY);
 
     if (st->power_off_pending != 0u) {
-        gfx_draw_text_box(92u, 15u, 136u, 22u, "POWER OFF!", p->red, p->card, FONT_ID_MED, GFX_ALIGN_CENTER);
+        gfx_draw_text_box(92u, 15u, 136u, 22u, tr(lang, "POWER OFF!", "AUSSCHALTEN"), p->red, p->card, FONT_ID_MED, GFX_ALIGN_CENTER);
     } else {
         gfx_draw_icon(102u, 15u, ICON_MOON_20, p->cyan, p->card);
         gfx_draw_text_box(126u, 15u, 94u, 20u, "STANDBY", p->cyan, p->card, FONT_ID_MED, GFX_ALIGN_LEFT);
@@ -874,7 +899,7 @@ static void ui_draw_standby_dynamic(
     gfx_draw_text_box(180u, 57u, 38u, 26u, FONT_DEG_CHAR "C", temp_col, p->card, FONT_ID_TITLE, GFX_ALIGN_LEFT);
 
     if (disp_c >= 50) {
-        gfx_draw_pill(224u, 67u, 56u, 18u, 9u, ICON_FLAME_12, "HOT!", p->amber, p->amber_bg, p->amber, p->card, FONT_ID_TINY);
+        gfx_draw_pill(224u, 67u, 56u, 18u, 9u, ICON_FLAME_12, tr(lang, "HOT!", "HEISS!"), p->amber, p->amber_bg, p->amber, p->card, FONT_ID_TINY);
     } else {
         gfx_fill_rect(224u, 67u, 56u, 18u, p->card);
     }
@@ -890,40 +915,40 @@ static void ui_draw_standby_dynamic(
     size_t pos = 0u;
     uint16_t status_col = p->text;
     if (h->auto_off_triggered != 0u) {
-        pos = fmt_append_str(line, pos, sizeof(line), "AUTO-OFF (0W)  |  NEXT ");
+        pos = fmt_append_str(line, pos, sizeof(line), tr(lang, "AUTO-OFF (0W)  |  NEXT ", "AUTO-AUS (0W) | ZIEL "));
         fmt_uint_pad(num, sizeof(num), h->target_c, 1u, '0');
         pos = fmt_append_str(line, pos, sizeof(line), num);
         (void)fmt_append_str(line, pos, sizeof(line), FONT_DEG_CHAR "C");
         status_col = p->amber;
     } else if (h->state == HEATER_SLEEP && h->active_target_c > 0u) {
-        pos = fmt_append_str(line, pos, sizeof(line), "PREHEAT ");
+        pos = fmt_append_str(line, pos, sizeof(line), tr(lang, "PREHEAT ", "VORH. "));
         fmt_uint_pad(num, sizeof(num), h->active_target_c, 1u, '0');
         pos = fmt_append_str(line, pos, sizeof(line), num);
         if (h->auto_off_rem_s > 0u) {
             uint16_t mm = h->auto_off_rem_s / 60u;
             uint16_t ss = h->auto_off_rem_s % 60u;
-            pos = fmt_append_str(line, pos, sizeof(line), FONT_DEG_CHAR "C  |  OFF IN ");
+            pos = fmt_append_str(line, pos, sizeof(line), tr(lang, FONT_DEG_CHAR "C  |  OFF IN ", FONT_DEG_CHAR "C  |  AUS IN "));
             fmt_uint_pad(num, sizeof(num), mm, 2u, '0');
             pos = fmt_append_str(line, pos, sizeof(line), num);
             pos = fmt_append_str(line, pos, sizeof(line), ":");
             fmt_uint_pad(num, sizeof(num), ss, 2u, '0');
             (void)fmt_append_str(line, pos, sizeof(line), num);
         } else {
-            pos = fmt_append_str(line, pos, sizeof(line), FONT_DEG_CHAR "C  |  HOLDING");
+            pos = fmt_append_str(line, pos, sizeof(line), tr(lang, FONT_DEG_CHAR "C  |  HOLDING", FONT_DEG_CHAR "C  |  H" FONT_AE_LO "LT"));
         }
     } else if (h->state == HEATER_SLEEP) {
-        (void)fmt_append_str(line, pos, sizeof(line), "SLEEP 0W (COOLING)");
+        (void)fmt_append_str(line, pos, sizeof(line), tr(lang, "SLEEP 0W (COOLING)", "SCHLAF 0W (K" FONT_UE_LO "HLT)"));
     } else {
-        (void)fmt_append_str(line, pos, sizeof(line), "IDLE / SAFE  (0W)");
+        (void)fmt_append_str(line, pos, sizeof(line), tr(lang, "IDLE / SAFE  (0W)", "RUHE / SICHER (0W)"));
     }
     gfx_draw_text_box(20u, 127u, 280u, 15u, line, status_col, p->card, FONT_ID_UI, GFX_ALIGN_CENTER);
 
     /* Telemetry subline or Saved Toast */
     if (st->save_toast_active != 0u) {
-        gfx_draw_text_box(20u, 144u, 280u, 12u, "SAVED TO FLASH!", p->emerald, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
+        gfx_draw_text_box(20u, 144u, 280u, 12u, tr(lang, "SAVED TO FLASH!", "GESPEICHERT!"), p->emerald, p->card, FONT_ID_TINY, GFX_ALIGN_CENTER);
     } else {
         pos = 0u;
-        pos = fmt_append_str(line, pos, sizeof(line), "NEXT TARGET: ");
+        pos = fmt_append_str(line, pos, sizeof(line), tr(lang, "NEXT TARGET: ", "ZIELTEMP.: "));
         fmt_uint_pad(num, sizeof(num), h->target_c, 1u, '0');
         pos = fmt_append_str(line, pos, sizeof(line), num);
         pos = fmt_append_str(line, pos, sizeof(line), FONT_DEG_CHAR "C   |   RAIL: ");
@@ -933,9 +958,9 @@ static void ui_draw_standby_dynamic(
     }
 
     if (h->in_stand != 0u) {
-        gfx_draw_pill(26u, 166u, 268u, 28u, 14u, ICON_LIFT_12, "LIFT IRON FROM STAND TO HEAT", p->cyan, p->cyan_bg, p->cyan, p->card, FONT_ID_UI);
+        gfx_draw_pill(26u, 166u, 268u, 28u, 14u, ICON_LIFT_12, tr(lang, "LIFT IRON FROM STAND TO HEAT", "KOLBEN ABHEBEN ZUM HEIZEN"), p->cyan, p->cyan_bg, p->cyan, p->card, FONT_ID_UI);
     } else {
-        gfx_draw_pill(26u, 166u, 268u, 28u, 14u, ICON_ALERT_12, "PLACE IRON IN STAND FIRST", p->amber, p->amber_bg, p->amber, p->card, FONT_ID_UI);
+        gfx_draw_pill(26u, 166u, 268u, 28u, 14u, ICON_ALERT_12, tr(lang, "PLACE IRON IN STAND FIRST", "KOLBEN ZUERST ABLEGEN"), p->amber, p->amber_bg, p->amber, p->card, FONT_ID_UI);
     }
 
     uint16_t non_settle = h->fault_mask & (uint16_t)~FAULT_SETTLING;
@@ -944,7 +969,7 @@ static void ui_draw_standby_dynamic(
         "-5" FONT_DEG_CHAR,
         "GRAPH",
         "+5" FONT_DEG_CHAR,
-        "MENU"
+        tr(lang, "MENU", "MEN" FONT_UE_UP)
     };
     draw_bottom_buttons(p, inp, btn_lbl, 0xFFu, p->text, p->btn_bg);
 }
@@ -955,13 +980,14 @@ static void ui_draw_main_clean_dynamic(
     const ui_status_t *st
 ) {
     const heater_status_t *h = &st->hst;
+    uint8_t lang = st->settings.ui_lang;
     char line[32];
     char num[16];
 
     const char *st_label;
     uint16_t st_fg, st_bg;
     icon_id_t st_icon;
-    pick_state_style(p, h, &st_label, &st_fg, &st_bg, &st_icon);
+    pick_state_style(p, h, lang, &st_label, &st_fg, &st_bg, &st_icon);
     draw_main_header_badges(p, st, st_label, st_fg, st_bg, st_icon);
 
     /* Left glowing vertical status bar inside Hero Card */
@@ -969,19 +995,19 @@ static void ui_draw_main_clean_dynamic(
 
     /* Hero Caption & Big 52px Temperature */
     if ((h->fault_mask & FAULT_OPEN_TIP) != 0u) {
-        gfx_draw_text_box(24u, 40u, 156u, 12u, "NO CARTRIDGE / OPEN", p->red, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
-        gfx_draw_text_box(24u, 54u, 156u, 48u, "OPEN!", p->red, p->card, FONT_ID_HERO, GFX_ALIGN_LEFT);
+        gfx_draw_text_box(24u, 40u, 156u, 12u, tr(lang, "NO CARTRIDGE / OPEN", "KEINE SPITZE"), p->red, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
+        gfx_draw_text_box(24u, 54u, 156u, 48u, tr(lang, "OPEN!", "OFFEN!"), p->red, p->card, FONT_ID_HERO, GFX_ALIGN_LEFT);
     } else {
-        const char *cap = "TIP TEMPERATURE";
+        const char *cap = tr(lang, "TIP TEMPERATURE", "SPITZENTEMP.");
         uint16_t cap_col = p->muted;
         if (st->save_toast_active != 0u) {
-            cap = "SAVED TO FLASH!";
+            cap = tr(lang, "SAVED TO FLASH!", "GESPEICHERT!");
             cap_col = p->emerald;
         } else if ((h->fault_mask & FAULT_SETTLING) != 0u) {
-            cap = "HANDLE SETTLING...";
+            cap = tr(lang, "HANDLE SETTLING...", "GRIFF ERKENNEN...");
             cap_col = p->amber;
         } else if (h->armed == 0u && h->in_stand == 0u) {
-            cap = "TOUCH STAND TO HEAT";
+            cap = tr(lang, "TOUCH STAND TO HEAT", "IN ST" FONT_AE_UP "NDER LEGEN");
             cap_col = p->amber;
         }
         gfx_draw_text_box(24u, 40u, 156u, 12u, cap, cap_col, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
@@ -1052,7 +1078,7 @@ static void ui_draw_main_clean_dynamic(
             char ch_lbl[4] = { 'C', 'H', (char)('1' + i), '\0' };
             gfx_draw_text_box((uint16_t)(px[i] + 10u), 158u, 36u, 12u, ch_lbl, active ? p->cyan : p->muted, bg, FONT_ID_TINY, GFX_ALIGN_LEFT);
             if (active != 0u) {
-                gfx_draw_pill((uint16_t)(px[i] + 50u), 157u, 40u, 15u, 7u, ICON_NONE, "ACT", p->cyan, p->card, p->cyan, bg, FONT_ID_TINY);
+                gfx_draw_pill((uint16_t)(px[i] + 50u), 157u, 40u, 15u, 7u, ICON_NONE, tr(lang, "ACT", "AKT"), p->cyan, p->card, p->cyan, bg, FONT_ID_TINY);
             }
 
             pos = 0u;
@@ -1071,7 +1097,7 @@ static void ui_draw_main_clean_dynamic(
         "-5" FONT_DEG_CHAR,
         "GRAPH",
         "+5" FONT_DEG_CHAR,
-        "MENU"
+        tr(lang, "MENU", "MEN" FONT_UE_UP)
     };
     draw_bottom_buttons(p, inp, btn_lbl, non_settle ? 0u : 0xFFu, p->red, p->red_bg);
 }
@@ -1083,26 +1109,29 @@ static void ui_draw_main_pro_dynamic(
     const ui_status_t *st
 ) {
     const heater_status_t *h = &st->hst;
+    uint8_t lang = st->settings.ui_lang;
     char line[64];
     char num[16];
 
     const char *st_label;
     uint16_t st_fg, st_bg;
     icon_id_t st_icon;
-    pick_state_style(p, h, &st_label, &st_fg, &st_bg, &st_icon);
+    pick_state_style(p, h, lang, &st_label, &st_fg, &st_bg, &st_icon);
     draw_main_header_badges(p, st, st_label, st_fg, st_bg, st_icon);
 
     /* Left accent stripe */
     gfx_draw_round_rect(12u, 40u, 5u, 86u, 2u, st_fg, st_fg, p->card, 0u);
 
     /* Caption */
-    const char *cap = st->save_toast_active ? "SAVED TO FLASH!" : "TIP TEMP  |  PRO";
+    const char *cap = st->save_toast_active
+                          ? tr(lang, "SAVED TO FLASH!", "GESPEICHERT!")
+                          : tr(lang, "TIP TEMP  |  PRO", "SPITZE  |  PRO");
     gfx_draw_text_box(23u, 38u, 156u, 12u, cap, st->save_toast_active ? p->emerald : p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
 
     /* Big Temperature */
     uint16_t temp_col = pick_temp_color(p, h, st_fg);
     if ((h->fault_mask & FAULT_OPEN_TIP) != 0u) {
-        gfx_draw_text_box(22u, 50u, 156u, 48u, "OPEN!", p->red, p->card, FONT_ID_HERO, GFX_ALIGN_LEFT);
+        gfx_draw_text_box(22u, 50u, 156u, 48u, tr(lang, "OPEN!", "OFFEN!"), p->red, p->card, FONT_ID_HERO, GFX_ALIGN_LEFT);
     } else {
         fmt_uint_pad(num, sizeof(num), (uint32_t)ui_display_temp_c(st), 3u, ' ');
         gfx_draw_text_box(20u, 50u, 102u, 48u, num, temp_col, p->card, FONT_ID_HERO, GFX_ALIGN_LEFT);
@@ -1111,7 +1140,7 @@ static void ui_draw_main_pro_dynamic(
 
     /* Bottom telemetry strip inside left hero */
     size_t pos = 0u;
-    pos = fmt_append_str(line, pos, sizeof(line), "SET ");
+    pos = fmt_append_str(line, pos, sizeof(line), tr(lang, "SET ", "ZIEL "));
     fmt_uint_pad(num, sizeof(num), h->target_c, 1u, '0');
     pos = fmt_append_str(line, pos, sizeof(line), num);
     pos = fmt_append_str(line, pos, sizeof(line), FONT_DEG_CHAR " TC:");
@@ -1124,7 +1153,7 @@ static void ui_draw_main_pro_dynamic(
 
     /* Right telemetry column */
     pos = 0u;
-    pos = fmt_append_str(line, pos, sizeof(line), "PWR ");
+    pos = fmt_append_str(line, pos, sizeof(line), tr(lang, "PWR ", "LST "));
     fmt_uint_pad(num, sizeof(num), h->duty_pct, 1u, '0');
     pos = fmt_append_str(line, pos, sizeof(line), num);
     pos = fmt_append_str(line, pos, sizeof(line), "% (");
@@ -1145,18 +1174,20 @@ static void ui_draw_main_pro_dynamic(
     (void)fmt_append_str(line, pos, sizeof(line), " V");
     gfx_draw_text_box(232u, 68u, 72u, 12u, line, rail_col, p->card, FONT_ID_TINY, GFX_ALIGN_RIGHT);
 
-    gfx_draw_text_box(192u, 82u, 38u, 12u, "CUR", p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
+    gfx_draw_text_box(192u, 82u, 38u, 12u, tr(lang, "CUR", "STR"), p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
     pos = append_ma_as_amps(line, 0u, sizeof(line), h->cur_ma, 1u);
     (void)fmt_append_str(line, pos, sizeof(line), " A");
     gfx_draw_text_box(232u, 82u, 72u, 12u, line, p->text, p->card, FONT_ID_TINY, GFX_ALIGN_RIGHT);
 
-    gfx_draw_text_box(192u, 96u, 38u, 12u, "PEAK", p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
+    gfx_draw_text_box(192u, 96u, 38u, 12u, tr(lang, "PEAK", "MAX"), p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
     pos = append_ma_as_amps(line, 0u, sizeof(line), h->cur_peak_ma, 0u);
     (void)fmt_append_str(line, pos, sizeof(line), " A");
     gfx_draw_text_box(232u, 96u, 72u, 12u, line, p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_RIGHT);
 
     gfx_draw_text_box(192u, 110u, 38u, 12u, "STND", p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_LEFT);
-    const char *stnd_str = h->in_stand ? (h->sleep_en ? "IN(AUTO)" : "IN(MAN)") : (h->sleep_en ? "OUT(AUTO)" : "OUT(MAN)");
+    const char *stnd_str = h->in_stand
+                               ? (h->sleep_en ? tr(lang, "IN(AUTO)", "DRIN(A)") : tr(lang, "IN(MAN)", "DRIN(M)"))
+                               : (h->sleep_en ? tr(lang, "OUT(AUTO)", "RAUS(A)") : tr(lang, "OUT(MAN)", "RAUS(M)"));
     gfx_draw_text_box(232u, 110u, 72u, 12u, stnd_str, h->in_stand ? p->cyan : p->muted, p->card, FONT_ID_TINY, GFX_ALIGN_RIGHT);
 
     /* Bottom-left Sparkline */
@@ -1211,7 +1242,7 @@ static void ui_draw_main_pro_dynamic(
         "-5" FONT_DEG_CHAR,
         "GRAPH",
         "+5" FONT_DEG_CHAR,
-        "MENU"
+        tr(lang, "MENU", "MEN" FONT_UE_UP)
     };
     draw_bottom_buttons(p, inp, btn_lbl, non_settle ? 0u : 0xFFu, p->red, p->red_bg);
 }
@@ -1240,28 +1271,31 @@ void ui_draw_dynamic(const sensor_snapshot_t *snap, const input_state_t *inp, co
 
     uint8_t want_theme = (st->settings.ui_theme < (uint8_t)UI_THEME_COUNT) ? st->settings.ui_theme : (uint8_t)UI_THEME_AURORA;
     uint8_t want_layout = (st->settings.ui_layout < (uint8_t)UI_LAYOUT_COUNT) ? st->settings.ui_layout : (uint8_t)UI_LAYOUT_CLEAN;
+    uint8_t want_lang = (st->settings.ui_lang < (uint8_t)UI_LANG_COUNT) ? st->settings.ui_lang : (uint8_t)UI_LANG_EN;
     const ui_palette_t *p = pick_palette(want_theme);
 
     if (want_mode != g_rendered_screen_mode ||
         want_theme != g_rendered_theme ||
+        want_lang != g_rendered_lang ||
         (want_mode == 0u && want_layout != g_rendered_layout)) {
         g_rendered_screen_mode = want_mode;
         g_rendered_theme = want_theme;
         g_rendered_layout = want_layout;
+        g_rendered_lang = want_lang;
         if (want_mode == 1u) {
-            ui_draw_menu_static(p);
+            ui_draw_menu_static(p, want_lang);
         } else if (want_mode == 2u) {
-            ui_draw_graph_static(p);
+            ui_draw_graph_static(p, want_lang);
         } else if (want_mode == 3u) {
-            ui_draw_notip_static(p);
+            ui_draw_notip_static(p, want_lang);
         } else if (want_mode == 4u) {
             ui_draw_standby_static(p);
         } else if (want_mode == 5u) {
-            ui_draw_badtip_static(p);
+            ui_draw_badtip_static(p, want_lang);
         } else if (want_layout == (uint8_t)UI_LAYOUT_PRO) {
-            ui_draw_main_pro_static(p);
+            ui_draw_main_pro_static(p, want_lang);
         } else {
-            ui_draw_main_clean_static(p);
+            ui_draw_main_clean_static(p, want_lang);
         }
     }
 

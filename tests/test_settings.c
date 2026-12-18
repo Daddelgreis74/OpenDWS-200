@@ -17,6 +17,7 @@ int main(void) {
     assert(s.auto_off_min == 10u);
     assert(s.ui_theme == (uint8_t)UI_THEME_AURORA);
     assert(s.ui_layout == (uint8_t)UI_LAYOUT_CLEAN);
+    assert(s.ui_lang == (uint8_t)UI_LANG_EN);
     assert(s.backlight_pct == 80u);
     assert(settings_validate(&s) == 1);
 
@@ -35,6 +36,7 @@ int main(void) {
     s.auto_off_min = 15u;
     s.ui_theme = (uint8_t)UI_THEME_AMBER;
     s.ui_layout = (uint8_t)UI_LAYOUT_PRO;
+    s.ui_lang = (uint8_t)UI_LANG_DE;
     settings_finalize(&s);
     assert(settings_validate(&s) == 1);
 
@@ -52,6 +54,7 @@ int main(void) {
     assert(loaded.auto_off_min == 15u);
     assert(loaded.ui_theme == (uint8_t)UI_THEME_AMBER);
     assert(loaded.ui_layout == (uint8_t)UI_LAYOUT_PRO);
+    assert(loaded.ui_lang == (uint8_t)UI_LANG_DE);
 
     assert(settings_save_flash(&s) == 1);
     assert(settings_matches_flash(&s) == 1);
@@ -73,6 +76,14 @@ int main(void) {
     assert(settings_load_from_buffer(raw, sizeof(raw), &loaded) == 0);
     assert(loaded.target_c == 300u);
     assert(loaded.backlight_pct == 80u);
+    assert(loaded.ui_lang == (uint8_t)UI_LANG_EN);
+
+    /* Out-of-range ui_lang must fail validation */
+    s.ui_lang = (uint8_t)UI_LANG_COUNT;
+    s.crc32 = settings_crc32(&s, offsetof(opendws_settings_t, crc32));
+    assert(settings_validate(&s) == 0);
+    settings_finalize(&s);
+    assert(s.ui_lang == (uint8_t)UI_LANG_EN);
 
     /* Foreign stock firmware data (0xFF / arbitrary bytes) must fall back to defaults */
     uint8_t stock_garbage[200];

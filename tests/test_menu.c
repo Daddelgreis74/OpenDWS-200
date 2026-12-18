@@ -53,7 +53,7 @@ int main(void) {
     /* Step down to Standby Screen (item 2), verify label & PD2 toggle ON <-> OFF */
     (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
     assert(m.cursor == MENU_ITEM_STANDBY_SCR);
-    assert(strcmp(menu_item_label(MENU_ITEM_STANDBY_SCR, 1u), "Standby Screen") == 0);
+    assert(strcmp(menu_item_label(MENU_ITEM_STANDBY_SCR, 1u, (uint8_t)UI_LANG_EN), "Standby Screen") == 0);
     char sbval[16];
     menu_format_value(MENU_ITEM_STANDBY_SCR, &s, 1u, 0u, sbval, sizeof(sbval));
     assert(strcmp(sbval, "ON") == 0);
@@ -67,7 +67,7 @@ int main(void) {
     /* Step down to Auto Off (item 3), test stepping 10 -> 15 -> 30 -> 60 and down to 0 (OFF) */
     (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
     assert(m.cursor == MENU_ITEM_AUTO_OFF);
-    assert(strcmp(menu_item_label(MENU_ITEM_AUTO_OFF, 1u), "Auto Off") == 0);
+    assert(strcmp(menu_item_label(MENU_ITEM_AUTO_OFF, 1u, (uint8_t)UI_LANG_EN), "Auto Off") == 0);
     assert(s.auto_off_min == 10u);
     menu_format_value(MENU_ITEM_AUTO_OFF, &s, 1u, 0u, sbval, sizeof(sbval));
     assert(strcmp(sbval, "10 min") == 0);
@@ -108,8 +108,8 @@ int main(void) {
         (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
     }
     assert(m.cursor == MENU_ITEM_CAL_150);
-    assert(strcmp(menu_item_label(MENU_ITEM_CAL_150, 1u), "Cal 150 (F245)") == 0);
-    assert(strcmp(menu_item_label(MENU_ITEM_CAL_150, 0u), "Cal 150 (F210)") == 0);
+    assert(strcmp(menu_item_label(MENU_ITEM_CAL_150, 1u, (uint8_t)UI_LANG_EN), "Cal 150 (F245)") == 0);
+    assert(strcmp(menu_item_label(MENU_ITEM_CAL_150, 0u, (uint8_t)UI_LANG_EN), "Cal 150 (F210)") == 0);
     (void)menu_handle_key(&m, KEY_BIT_PD2, &s, 1u);
     act = menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
     assert((act & MENU_ACT_CHANGED_CAL) != 0u);
@@ -125,14 +125,14 @@ int main(void) {
     (void)menu_handle_key(&m, KEY_BIT_PD2, &s, 1u); /* exit Cal 150 edit */
     (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u); /* Cal 250 */
     assert(m.cursor == MENU_ITEM_CAL_250);
-    assert(strcmp(menu_item_label(MENU_ITEM_CAL_250, 1u), "Cal 250 (F245)") == 0);
+    assert(strcmp(menu_item_label(MENU_ITEM_CAL_250, 1u, (uint8_t)UI_LANG_EN), "Cal 250 (F245)") == 0);
     (void)menu_handle_key(&m, KEY_BIT_PD2, &s, 1u);
     act = menu_handle_key(&m, KEY_BIT_PC12, &s, 1u);
     assert((act & MENU_ACT_CHANGED_CAL) != 0u && s.cal_f245_dc[1] == -10);
     (void)menu_handle_key(&m, KEY_BIT_PD2, &s, 1u); /* exit Cal 250 edit */
     (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u); /* Cal 350 */
     assert(m.cursor == MENU_ITEM_CAL_350);
-    assert(strcmp(menu_item_label(MENU_ITEM_CAL_350, 0u), "Cal 350 (F210)") == 0);
+    assert(strcmp(menu_item_label(MENU_ITEM_CAL_350, 0u, (uint8_t)UI_LANG_EN), "Cal 350 (F210)") == 0);
 
     /* Backlight clamp check */
     s.backlight_pct = 100u;
@@ -148,7 +148,7 @@ int main(void) {
     /* UI Layout toggle (CLEAN <-> PRO) */
     (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
     assert(m.cursor == MENU_ITEM_UI_LAYOUT);
-    assert(strcmp(menu_item_label(MENU_ITEM_UI_LAYOUT, 1u), "UI Layout") == 0);
+    assert(strcmp(menu_item_label(MENU_ITEM_UI_LAYOUT, 1u, (uint8_t)UI_LANG_EN), "UI Layout") == 0);
     menu_format_value(MENU_ITEM_UI_LAYOUT, &s, 1u, 0u, val, sizeof(val));
     assert(strcmp(val, "CLEAN") == 0);
     (void)menu_handle_key(&m, KEY_BIT_PD2, &s, 1u);
@@ -159,7 +159,7 @@ int main(void) {
     /* Color Theme cycling (AURORA -> OLED -> AMBER -> NORDIC -> AURORA) */
     (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
     assert(m.cursor == MENU_ITEM_UI_THEME);
-    assert(strcmp(menu_item_label(MENU_ITEM_UI_THEME, 1u), "Color Theme") == 0);
+    assert(strcmp(menu_item_label(MENU_ITEM_UI_THEME, 1u, (uint8_t)UI_LANG_EN), "Color Theme") == 0);
     (void)menu_handle_key(&m, KEY_BIT_PD2, &s, 1u); /* enter edit */
     (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
     assert(s.ui_theme == (uint8_t)UI_THEME_OLED);
@@ -171,6 +171,27 @@ int main(void) {
     assert(strcmp(val, "NORDIC ICE") == 0);
     (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
     assert(s.ui_theme == (uint8_t)UI_THEME_AURORA);
+    (void)menu_handle_key(&m, KEY_BIT_PD2, &s, 1u); /* exit theme edit */
+
+    /* Language direct toggle (ENGLISH <-> DEUTSCH) and German menu strings */
+    (void)menu_handle_key(&m, KEY_BIT_PB3, &s, 1u);
+    assert(m.cursor == MENU_ITEM_UI_LANG);
+    assert(strcmp(menu_item_label(MENU_ITEM_UI_LANG, 1u, (uint8_t)UI_LANG_EN), "Language") == 0);
+    menu_format_value(MENU_ITEM_UI_LANG, &s, 1u, 0u, val, sizeof(val));
+    assert(strcmp(val, "ENGLISH") == 0);
+    (void)menu_handle_key(&m, KEY_BIT_PD2, &s, 1u);
+    assert(s.ui_lang == (uint8_t)UI_LANG_DE && m.editing == 0u);
+    assert(strcmp(menu_item_label(MENU_ITEM_UI_LANG, 1u, s.ui_lang), "Sprache") == 0);
+    menu_format_value(MENU_ITEM_UI_LANG, &s, 1u, 0u, val, sizeof(val));
+    assert(strcmp(val, "DEUTSCH") == 0);
+    menu_format_value(MENU_ITEM_STANDBY_SCR, &s, 1u, 0u, val, sizeof(val));
+    assert(strcmp(val, "EIN") == 0);
+    menu_format_value(MENU_ITEM_STREAM, &s, 1u, 0u, val, sizeof(val));
+    assert(strcmp(val, "AUS") == 0);
+    menu_format_value(MENU_ITEM_SAVE, &s, 1u, 1u, val, sizeof(val));
+    assert(strcmp(val, "GESPEICHERT!") == 0);
+    (void)menu_handle_key(&m, KEY_BIT_PD2, &s, 1u);
+    assert(s.ui_lang == (uint8_t)UI_LANG_EN);
 
     /* PB4 exits menu cleanly regardless of edit state */
     (void)menu_handle_key(&m, KEY_BIT_PB4, &s, 1u);

@@ -20,6 +20,12 @@ typedef enum {
     UI_LAYOUT_COUNT = 2
 } ui_layout_t;
 
+typedef enum {
+    UI_LANG_EN    = 0,
+    UI_LANG_DE    = 1,
+    UI_LANG_COUNT = 2
+} ui_lang_t;
+
 typedef struct {
     uint32_t magic;
     uint16_t version;
@@ -38,7 +44,7 @@ typedef struct {
     uint8_t  auto_off_min;
     uint8_t  ui_theme;
     uint8_t  ui_layout;
-    uint8_t  reserved;
+    uint8_t  ui_lang;
     uint32_t crc32;
 } opendws_settings_t;
 

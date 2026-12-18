@@ -53,7 +53,7 @@ void settings_defaults(opendws_settings_t *out) {
     out->auto_off_min = AUTO_OFF_DEFAULT_MIN;
     out->ui_theme = (uint8_t)UI_THEME_AURORA;
     out->ui_layout = (uint8_t)UI_LAYOUT_CLEAN;
-    out->reserved = 0u;
+    out->ui_lang = (uint8_t)UI_LANG_EN;
     settings_finalize(out);
 }
 
@@ -90,7 +90,9 @@ void settings_finalize(opendws_settings_t *s) {
     if (s->ui_layout >= (uint8_t)UI_LAYOUT_COUNT) {
         s->ui_layout = (uint8_t)UI_LAYOUT_CLEAN;
     }
-    s->reserved = 0u;
+    if (s->ui_lang >= (uint8_t)UI_LANG_COUNT) {
+        s->ui_lang = (uint8_t)UI_LANG_EN;
+    }
     s->crc32 = settings_crc32(s, offsetof(opendws_settings_t, crc32));
 }
 
@@ -132,7 +134,9 @@ int settings_validate(const opendws_settings_t *s) {
     if (s->auto_off_min > AUTO_OFF_MAX_MIN) {
         return 0;
     }
-    if (s->ui_theme >= (uint8_t)UI_THEME_COUNT || s->ui_layout >= (uint8_t)UI_LAYOUT_COUNT) {
+    if (s->ui_theme >= (uint8_t)UI_THEME_COUNT ||
+        s->ui_layout >= (uint8_t)UI_LAYOUT_COUNT ||
+        s->ui_lang >= (uint8_t)UI_LANG_COUNT) {
         return 0;
     }
     uint32_t expected = settings_crc32(s, offsetof(opendws_settings_t, crc32));

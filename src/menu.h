@@ -19,10 +19,11 @@ typedef enum {
     MENU_ITEM_BACKLIGHT   = 10,
     MENU_ITEM_UI_LAYOUT   = 11,
     MENU_ITEM_UI_THEME    = 12,
-    MENU_ITEM_BUZZER      = 13,
-    MENU_ITEM_STREAM      = 14,
-    MENU_ITEM_SAVE        = 15,
-    MENU_ITEM_COUNT       = 16
+    MENU_ITEM_UI_LANG     = 13,
+    MENU_ITEM_BUZZER      = 14,
+    MENU_ITEM_STREAM      = 15,
+    MENU_ITEM_SAVE        = 16,
+    MENU_ITEM_COUNT       = 17
 } menu_item_t;
 
 #define MENU_VISIBLE_ROWS 6u
@@ -51,7 +52,7 @@ uint32_t menu_handle_key(
     opendws_settings_t *s,
     uint8_t is_f245
 );
-const char *menu_item_label(menu_item_t item, uint8_t is_f245);
+const char *menu_item_label(menu_item_t item, uint8_t is_f245, uint8_t ui_lang);
 void menu_format_value(
     menu_item_t item,
     const opendws_settings_t *s,
