@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { parseInfoLine, parseStatLine, formatCsvHeader, formatCsvRow } = window.OpenDwsProtocol;
+  const { parseInfoLine, parseStatLine, formatCsvHeader, formatCsvRow, compareVersions } = window.OpenDwsProtocol;
 
   const MAX_HISTORY_SAMPLES = 3000;
   const CHART_TEMP_MAX = 480;
@@ -51,6 +51,7 @@
     samples: [],
     lastStat: null,
     lastInfo: null,
+    lastKnownFw: '',
     logging: false,
     logStartMs: 0,
     logRows: [],
@@ -238,6 +239,9 @@
         version: state.appInfo.version,
         mode: state.appInfo.isPortable ? 'Portable' : 'Setup',
       });
+    }
+    if (typeof refreshUpdaterStatusUI === 'function') {
+      refreshUpdaterStatusUI();
     }
   }
 
@@ -459,10 +463,12 @@
 
   function updateInfoUI(info) {
     state.lastInfo = info;
-    el.badgeFw.textContent = `FW: ${info.fw}`;
-    el.badgeFw.className = 'badge badge-cyan';
+    if (info && info.fw) {
+      state.lastKnownFw = info.fw;
+    }
     const portSuffix = state.activeComPort ? ` · ${state.activeComPort}` : '';
     el.mcuLabel.textContent = t('top.connected_info', { mcu: info.mcu, clk: info.clk, port: portSuffix });
+    refreshUpdaterStatusUI();
   }
 
   function handleIncomingLine(rawLine) {
@@ -550,6 +556,8 @@
     return info.usbVendorId === OPENDWS_VID && info.usbProductId === OPENDWS_PID;
   }
 
+  const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
   async function openSerialPort(port) {
     await port.open({ baudRate: 115200 });
     try {
@@ -557,6 +565,7 @@
       state.writer = port.writable.getWriter();
       state.connected = true;
       state.manualDisconnect = false;
+      state.lastInfo = null;
     } catch (err) {
       state.port = null;
       state.writer = null;
@@ -578,10 +587,23 @@
 
     readLoop(port.readable);
 
+    /* Give USB-CDC ACM DTR/RTS settle time before initial handshake */
+    await delay(120);
+    if (!state.connected) return;
     await sendCommand('INFO');
+    await delay(60);
+    if (!state.connected) return;
     await sendCommand('STAT');
+    await delay(60);
+    if (!state.connected) return;
     const interval = el.selectStream.value;
     await sendCommand(interval === 'OFF' ? 'STREAM OFF' : `STREAM ${interval}`);
+
+    setTimeout(() => {
+      if (state.connected && !state.lastInfo) {
+        sendCommand('INFO');
+      }
+    }, 1200);
   }
 
   async function connectSerial() {
@@ -652,9 +674,15 @@
 
     state.stationHasPresets = false;
     state.activeComPort = '';
+    state.lastInfo = null;
     resetTempDisplayFilter();
     resetCurrentDisplayFilter();
     if (el.faultBanner) el.faultBanner.classList.add('hidden');
+    if (el.badgeFw) {
+      el.badgeFw.textContent = 'FW: ---';
+      el.badgeFw.className = 'badge badge-muted';
+    }
+    refreshUpdaterStatusUI();
     el.kpiTemp.textContent = '--- °C';
     if (el.calHandleBadge) {
       el.calHandleBadge.textContent = '---';
@@ -1100,6 +1128,9 @@
   if (el.badgeApp) {
     el.badgeApp.addEventListener('click', openUpdaterModal);
   }
+  if (el.badgeFw) {
+    el.badgeFw.addEventListener('click', openUpdaterModal);
+  }
   if (el.btnOpenUpdater) {
     el.btnOpenUpdater.addEventListener('click', openUpdaterModal);
   }
@@ -1183,14 +1214,96 @@
     return rel.setupAsset || rel.portableAsset || null;
   }
 
-  function updateFlashButtons() {
+  function refreshUpdaterStatusUI() {
+    const rel = state.githubRelease;
     const hasBl = Boolean(state.bootloader && state.bootloader.found);
-    const hasBin = Boolean(state.githubRelease && state.githubRelease.binAsset);
-    const appAsset = pickAppAssetForCurrentMode(state.githubRelease);
-    el.btnDownloadFlash.disabled = !(hasBl && hasBin);
-    if (el.btnDownloadBin) el.btnDownloadBin.disabled = !hasBin;
-    if (el.btnUpdateApp) el.btnUpdateApp.disabled = !appAsset;
+    const hasBin = Boolean(rel && rel.binAsset);
+    const appAsset = pickAppAssetForCurrentMode(rel);
+
+    const appUpdateAvail = Boolean(rel && rel.appUpdateAvailable && appAsset);
+    const curVer = (rel && rel.currentAppVersion) || (state.appInfo && state.appInfo.version) || '---';
+
+    const stationFw = (state.lastInfo && state.lastInfo.fw) || state.lastKnownFw || '';
+    const fwCmp = (rel && stationFw) ? compareVersions(rel.tag, stationFw) : null;
+    const fwUpdateAvail = Boolean(fwCmp !== null && fwCmp > 0);
+    const fwUpToDate = Boolean(fwCmp !== null && fwCmp <= 0);
+
+    if (el.btnUpdateApp) {
+      el.btnUpdateApp.disabled = !appUpdateAvail;
+      el.btnUpdateApp.classList.toggle('btn-ok', appUpdateAvail);
+    }
+    if (el.btnDownloadFlash) {
+      const canFlash = hasBl && hasBin && !fwUpToDate;
+      el.btnDownloadFlash.disabled = !canFlash;
+      el.btnDownloadFlash.classList.toggle('btn-primary', canFlash && fwUpdateAvail);
+    }
+    if (el.btnDownloadBin) {
+      el.btnDownloadBin.disabled = !hasBin;
+    }
     el.btnFlashLocalBin.disabled = !(hasBl && state.localBin && state.localBin.path);
+
+    if (el.appUpdateInfo && rel) {
+      if (rel.appUpdateAvailable && appAsset) {
+        el.appUpdateInfo.textContent = t('updater.app_available', {
+          cur: curVer,
+          tag: rel.tag,
+          mb: (appAsset.size / (1024 * 1024)).toFixed(1),
+        });
+      } else if (rel.appUpdateAvailable) {
+        el.appUpdateInfo.textContent = t('updater.app_available_browser', { cur: curVer, tag: rel.tag });
+      } else {
+        el.appUpdateInfo.textContent = t('updater.app_uptodate', { cur: curVer, tag: rel.tag });
+      }
+    }
+
+    if (el.githubReleaseInfo && rel) {
+      if (rel.binAsset) {
+        if (fwUpToDate) {
+          el.githubReleaseInfo.textContent = t('updater.fw_uptodate', { cur: stationFw, tag: rel.tag });
+        } else if (fwUpdateAvail) {
+          el.githubReleaseInfo.textContent = t('updater.fw_available', {
+            cur: stationFw,
+            tag: rel.tag,
+            kb: (rel.binAsset.size / 1024).toFixed(1),
+          });
+        } else {
+          el.githubReleaseInfo.textContent = `${rel.tag} · ${rel.binAsset.name} (${(rel.binAsset.size / 1024).toFixed(1)} KB)`;
+        }
+      } else {
+        el.githubReleaseInfo.textContent = t('updater.gh_no_bin', { tag: rel.tag });
+      }
+    }
+
+    if (el.badgeApp && rel) {
+      if (rel.appUpdateAvailable) {
+        el.badgeApp.textContent = `Update: ${rel.tag}`;
+        el.badgeApp.className = 'badge badge-warn clickable';
+      } else {
+        el.badgeApp.textContent = `App: v${curVer}`;
+        el.badgeApp.className = 'badge badge-ok clickable';
+      }
+    }
+
+    if (el.badgeFw && state.lastInfo && state.lastInfo.fw) {
+      if (fwUpdateAvail) {
+        el.badgeFw.textContent = `FW: ${state.lastInfo.fw} ↑`;
+        el.badgeFw.className = 'badge badge-warn clickable';
+      } else if (fwUpToDate) {
+        el.badgeFw.textContent = `FW: ${state.lastInfo.fw}`;
+        el.badgeFw.className = 'badge badge-ok';
+      } else {
+        el.badgeFw.textContent = `FW: ${state.lastInfo.fw}`;
+        el.badgeFw.className = 'badge badge-cyan';
+      }
+    }
+
+    if (el.btnOpenUpdater) {
+      el.btnOpenUpdater.classList.toggle('btn-warn', Boolean(appUpdateAvail || fwUpdateAvail));
+    }
+  }
+
+  function updateFlashButtons() {
+    refreshUpdaterStatusUI();
   }
 
   async function loadAppInfo() {
@@ -1250,30 +1363,7 @@
         window.opendws.openExternal(rel.htmlUrl);
       };
 
-      const curVer = rel.currentAppVersion || (state.appInfo && state.appInfo.version) || '---';
-      const appAsset = pickAppAssetForCurrentMode(rel);
-      if (el.appUpdateInfo) {
-        if (rel.appUpdateAvailable && appAsset) {
-          el.appUpdateInfo.textContent = t('updater.app_available', {
-            cur: curVer,
-            tag: rel.tag,
-            mb: (appAsset.size / (1024 * 1024)).toFixed(1),
-          });
-        } else if (rel.appUpdateAvailable) {
-          el.appUpdateInfo.textContent = t('updater.app_available_browser', { cur: curVer, tag: rel.tag });
-        } else {
-          el.appUpdateInfo.textContent = t('updater.app_uptodate', { cur: curVer, tag: rel.tag });
-        }
-      }
-      if (el.badgeApp) {
-        if (rel.appUpdateAvailable) {
-          el.badgeApp.textContent = `Update: ${rel.tag}`;
-          el.badgeApp.className = 'badge badge-warn clickable';
-        } else {
-          el.badgeApp.textContent = `App: v${curVer}`;
-          el.badgeApp.className = 'badge badge-ok clickable';
-        }
-      }
+      refreshUpdaterStatusUI();
       if (!silent) {
         setToast(t('toast.gh_loaded', { tag: rel.tag }));
       }

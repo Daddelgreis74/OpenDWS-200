@@ -87,6 +87,8 @@
     'updater.gh_idle': 'Not checked yet.',
     'updater.gh_checking': 'Fetching GitHub Releases...',
     'updater.gh_no_bin': '{tag} (no .bin asset)',
+    'updater.fw_uptodate': 'Up to date: {cur} (Latest: {tag})',
+    'updater.fw_available': 'Update available: {cur} → {tag} ({kb} KB)',
     'updater.btn_check': 'Check Updates',
     'updater.btn_flash': 'Flash Firmware',
     'updater.btn_save_bin': 'Save .bin',

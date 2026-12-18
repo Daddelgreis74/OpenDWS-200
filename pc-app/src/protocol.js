@@ -52,6 +52,26 @@
     return nums.every((n) => Number.isFinite(n)) ? nums : null;
   }
 
+  function parseVersionTuple(raw) {
+    const m = /^v?(\d+)\.(\d+)\.(\d+)/i.exec(String(raw || '').trim());
+    if (!m) return null;
+    return [
+      Number.parseInt(m[1], 10),
+      Number.parseInt(m[2], 10),
+      Number.parseInt(m[3], 10),
+    ];
+  }
+
+  function compareVersions(a, b) {
+    const pa = parseVersionTuple(a);
+    const pb = parseVersionTuple(b);
+    if (!pa || !pb) return null;
+    for (let i = 0; i < 3; i++) {
+      if (pa[i] !== pb[i]) return pa[i] > pb[i] ? 1 : -1;
+    }
+    return 0;
+  }
+
   function parseInfoLine(line) {
     const trimmed = String(line || '').trim();
     if (!trimmed.startsWith('INFO ')) return null;
@@ -150,5 +170,6 @@
     parseStatLine,
     formatCsvHeader,
     formatCsvRow,
+    compareVersions,
   };
 });

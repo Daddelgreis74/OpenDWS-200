@@ -87,6 +87,8 @@
     'updater.gh_idle': 'Pas encore vérifié.',
     'updater.gh_checking': 'Interrogation de GitHub Releases...',
     'updater.gh_no_bin': '{tag} (aucun fichier .bin)',
+    'updater.fw_uptodate': 'À jour : {cur} (Dernière : {tag})',
+    'updater.fw_available': 'Mise à jour disponible : {cur} → {tag} ({kb} Ko)',
     'updater.btn_check': 'Vérifier mises à jour',
     'updater.btn_flash': 'Flasher firmware',
     'updater.btn_save_bin': 'Enregistrer .bin',

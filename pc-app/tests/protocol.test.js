@@ -7,6 +7,7 @@ const {
   parseStatLine,
   formatCsvHeader,
   formatCsvRow,
+  compareVersions,
 } = require('../src/protocol');
 
 test('parseKeyValues extracts tokens', () => {
@@ -88,4 +89,13 @@ test('formatCsvHeader and formatCsvRow output clean CSV', () => {
     row,
     '2026-11-23T17:00:00.000Z,1200,HEAT,0x00(NONE),F245,300.0,300,300,45,40,23.000,5.000,7.500,115.0,0,1'
   );
+});
+
+test('compareVersions compares firmware semver tags reliably', () => {
+  assert.equal(compareVersions('v1.2.6', 'v1.2.5'), 1);
+  assert.equal(compareVersions('v1.2.6', '1.2.6'), 0);
+  assert.equal(compareVersions('v1.2.5', 'v1.2.6'), -1);
+  assert.equal(compareVersions('v1.2.6-rc1', 'v1.2.6'), 0);
+  assert.equal(compareVersions('invalid', 'v1.2.6'), null);
+  assert.equal(compareVersions('v1.2.6', ''), null);
 });
