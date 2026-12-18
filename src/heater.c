@@ -74,6 +74,8 @@ void heater_ctrl_init(
     c->cur_raw = 2048u;
     c->cur_zero_mv = CUR_ZERO_DEFAULT_MV;
     c->cur_ma = 0;
+    c->pulse_cur_ma = 0;
+    c->cur_avg_ma = 0;
     c->cur_peak_ma = 0;
     c->low_load_flag = 0u;
 
@@ -106,6 +108,8 @@ void heater_ctrl_update_rail(heater_ctrl_t *c, uint16_t aux_raw) {
         c->armed = 0u;
         c->duty_ticks = 0u;
         c->duty_pct = 0u;
+        c->cur_avg_ma = 0;
+        c->cur_ma = 0;
         reset_pid(c);
         c->state = HEATER_FAULT;
     } else if (c->rail_mv > RAIL_MAX_MV) {
@@ -113,6 +117,8 @@ void heater_ctrl_update_rail(heater_ctrl_t *c, uint16_t aux_raw) {
         c->armed = 0u;
         c->duty_ticks = 0u;
         c->duty_pct = 0u;
+        c->cur_avg_ma = 0;
+        c->cur_ma = 0;
         reset_pid(c);
         c->state = HEATER_FAULT;
     } else {
@@ -146,6 +152,8 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
             c->probe_pending = 1u;
             c->duty_ticks = 0u;
             c->duty_pct = 0u;
+            c->cur_avg_ma = 0;
+            c->cur_ma = 0;
             reset_pid(c);
             if (c->set_mux_cb != NULL) {
                 c->set_mux_cb(c->is_f245);
@@ -180,6 +188,8 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
         c->fault_mask |= FAULT_SETTLING;
         c->duty_ticks = 0u;
         c->duty_pct = 0u;
+        c->cur_avg_ma = 0;
+        c->cur_ma = 0;
         if ((c->fault_mask & (uint16_t)~FAULT_SETTLING) == 0u && c->armed == 0u) {
             c->state = HEATER_STANDBY;
         }
@@ -201,6 +211,8 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
         reset_pid(c);
         c->duty_ticks = 0u;
         c->duty_pct = 0u;
+        c->cur_avg_ma = 0;
+        c->cur_ma = 0;
         c->state = HEATER_FAULT;
         return 0u;
     }
@@ -209,6 +221,8 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
             c->open_tip_recover_cnt++;
             c->duty_ticks = 0u;
             c->duty_pct = 0u;
+            c->cur_avg_ma = 0;
+            c->cur_ma = 0;
             c->state = HEATER_FAULT;
             return 0u;
         }
@@ -234,6 +248,8 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
         reset_pid(c);
         c->duty_ticks = 0u;
         c->duty_pct = 0u;
+        c->cur_avg_ma = 0;
+        c->cur_ma = 0;
         c->state = HEATER_FAULT;
         return 0u;
     }
@@ -243,6 +259,8 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
     if (active_faults != 0u) {
         c->duty_ticks = 0u;
         c->duty_pct = 0u;
+        c->cur_avg_ma = 0;
+        c->cur_ma = 0;
         reset_pid(c);
         c->state = HEATER_FAULT;
         return 0u;
@@ -278,6 +296,8 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
     if (c->armed == 0u) {
         c->duty_ticks = 0u;
         c->duty_pct = 0u;
+        c->cur_avg_ma = 0;
+        c->cur_ma = 0;
         c->active_target_c = c->target_c;
         reset_pid(c);
         c->state = HEATER_STANDBY;
@@ -306,6 +326,8 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
                 c->boot_auto_standby_done = 1u;
                 c->duty_ticks = 0u;
                 c->duty_pct = 0u;
+                c->cur_avg_ma = 0;
+                c->cur_ma = 0;
                 c->active_target_c = 0u;
                 reset_pid(c);
                 c->state = HEATER_STANDBY;
@@ -317,6 +339,8 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
             c->active_target_c = 0u;
             c->duty_ticks = 0u;
             c->duty_pct = 0u;
+            c->cur_avg_ma = 0;
+            c->cur_ma = 0;
             reset_pid(c);
             return 0u;
         }
@@ -407,6 +431,8 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
             reset_pid(c);
             c->duty_ticks = 0u;
             c->duty_pct = 0u;
+            c->cur_avg_ma = 0;
+            c->cur_ma = 0;
             c->state = HEATER_FAULT;
             return 0u;
         }
@@ -416,6 +442,12 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
 
     c->duty_ticks = duty;
     c->duty_pct = (uint8_t)(((uint32_t)duty * 100u + ((uint32_t)max_ticks / 2u)) / (uint32_t)max_ticks);
+    int32_t inst_avg_ma = (duty > 0u) ? ((c->pulse_cur_ma * (int32_t)duty * 91 + 5000) / 10000) : 0;
+    c->cur_avg_ma = (c->cur_avg_ma * 15 + inst_avg_ma + 8) / 16;
+    if (duty == 0u && c->cur_avg_ma < 30) {
+        c->cur_avg_ma = 0;
+    }
+    c->cur_ma = c->cur_avg_ma;
     return duty;
 }
 
@@ -426,7 +458,7 @@ int heater_ctrl_check_pulse_current(heater_ctrl_t *c, uint16_t cur_raw) {
     int32_t ma = sensors_cur_adc_to_ma_zero(cur_raw, c->cur_zero_mv);
     int32_t abs_ma = (ma < 0) ? -ma : ma;
     c->cur_raw = cur_raw;
-    c->cur_ma = ma;
+    c->pulse_cur_ma = (c->pulse_cur_ma == 0) ? abs_ma : ((c->pulse_cur_ma * 3 + abs_ma + 2) / 4);
     c->cur_peak_ma = abs_ma;
     c->low_load_flag = (abs_ma < CUR_LOW_LOAD_MA) ? 1u : 0u;
 
@@ -436,6 +468,8 @@ int heater_ctrl_check_pulse_current(heater_ctrl_t *c, uint16_t cur_raw) {
         c->armed = 0u;
         c->duty_ticks = 0u;
         c->duty_pct = 0u;
+        c->cur_avg_ma = 0;
+        c->cur_ma = 0;
         reset_pid(c);
         c->state = HEATER_FAULT;
         return 1;
@@ -458,13 +492,15 @@ void heater_ctrl_sample_current_slot5(heater_ctrl_t *c, uint16_t cur_raw, uint8_
         if (c->overload_cnt > 0u) {
             c->overload_cnt--;
         }
-        c->cur_ma = sensors_cur_adc_to_ma_zero(cur_raw, c->cur_zero_mv);
+        if (c->duty_ticks == 0u && c->cur_avg_ma == 0) {
+            c->cur_ma = 0;
+        }
         return;
     }
 
     int32_t ma = sensors_cur_adc_to_ma_zero(cur_raw, c->cur_zero_mv);
     int32_t abs_ma = (ma < 0) ? -ma : ma;
-    c->cur_ma = ma;
+    c->pulse_cur_ma = (c->pulse_cur_ma == 0) ? abs_ma : ((c->pulse_cur_ma * 3 + abs_ma + 2) / 4);
     if (abs_ma > c->cur_peak_ma) {
         c->cur_peak_ma = abs_ma;
     }
@@ -476,6 +512,8 @@ void heater_ctrl_sample_current_slot5(heater_ctrl_t *c, uint16_t cur_raw, uint8_
             c->armed = 0u;
             c->duty_ticks = 0u;
             c->duty_pct = 0u;
+            c->cur_avg_ma = 0;
+            c->cur_ma = 0;
             reset_pid(c);
             c->state = HEATER_FAULT;
         }
@@ -494,6 +532,8 @@ heater_cmd_err_t heater_ctrl_set_enable(heater_ctrl_t *c, uint8_t enable) {
         c->auto_off_triggered = 0u;
         c->duty_ticks = 0u;
         c->duty_pct = 0u;
+        c->cur_avg_ma = 0;
+        c->cur_ma = 0;
         reset_pid(c);
         if ((c->fault_mask & (uint16_t)~FAULT_SETTLING) == 0u) {
             c->state = HEATER_STANDBY;

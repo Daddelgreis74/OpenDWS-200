@@ -92,6 +92,30 @@
     return tempFilter.shownC;
   }
 
+  const curFilter = {
+    initialized: false,
+    filteredMa: 0,
+  };
+
+  function resetCurrentDisplayFilter() {
+    curFilter.initialized = false;
+    curFilter.filteredMa = 0;
+  }
+
+  function smoothDisplayCurrentMa(rawMa, dutyPct) {
+    const ma = Math.max(0, Number(rawMa) || 0);
+    if (!curFilter.initialized) {
+      curFilter.filteredMa = ma;
+      curFilter.initialized = true;
+    } else if (dutyPct === 0 && ma <= 30) {
+      curFilter.filteredMa = curFilter.filteredMa * 0.4;
+      if (curFilter.filteredMa < 30) curFilter.filteredMa = 0;
+    } else {
+      curFilter.filteredMa = curFilter.filteredMa * 0.75 + ma * 0.25;
+    }
+    return curFilter.filteredMa < 30 ? 0 : Math.round(curFilter.filteredMa);
+  }
+
   const el = {
     connDot: document.getElementById('connDot'),
     mcuLabel: document.getElementById('mcuLabel'),
@@ -382,11 +406,14 @@
       });
     }
 
+    const smoothMa = smoothDisplayCurrentMa(stat.curMa, stat.dutyPct);
+    const smoothWatts = Math.max(0, (stat.railMv / 1000) * (smoothMa / 1000));
+
     el.kpiPower.textContent = `${stat.dutyPct} %`;
     el.dutyFill.style.width = `${Math.max(0, Math.min(100, stat.dutyPct))}%`;
-    el.kpiWatts.textContent = t('kpi.watts_meta', { watts: stat.watts.toFixed(0), ticks: stat.ticks });
+    el.kpiWatts.textContent = t('kpi.watts_meta', { watts: smoothWatts.toFixed(0), ticks: stat.ticks });
 
-    el.kpiCurrent.textContent = `${(stat.curMa / 1000).toFixed(2)} A`;
+    el.kpiCurrent.textContent = `${(smoothMa / 1000).toFixed(2)} A`;
     el.kpiPeak.textContent = t('kpi.peak_meta', { peak: (stat.curPkMa / 1000).toFixed(2), zero: stat.zeroMv });
 
     const railV = stat.railMv / 1000;
@@ -626,6 +653,7 @@
     state.stationHasPresets = false;
     state.activeComPort = '';
     resetTempDisplayFilter();
+    resetCurrentDisplayFilter();
     if (el.faultBanner) el.faultBanner.classList.add('hidden');
     el.kpiTemp.textContent = '--- °C';
     if (el.calHandleBadge) {

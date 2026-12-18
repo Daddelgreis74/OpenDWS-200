@@ -60,6 +60,8 @@ typedef struct {
     uint16_t cur_raw;
     uint16_t cur_zero_mv;
     int32_t  cur_ma;
+    int32_t  pulse_cur_ma;
+    int32_t  cur_avg_ma;
     int32_t  cur_peak_ma;
     uint8_t  low_load_flag;
 

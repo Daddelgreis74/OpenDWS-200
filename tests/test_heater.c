@@ -364,6 +364,29 @@ int main(void) {
     assert((swap.fault_mask & FAULT_UNDERVOLT) != 0u);
     assert((swap.fault_mask & FAULT_OPEN_TIP) != 0u);
 
+    /* 16. PWM-averaged current telemetry stays smooth & alias-free across ON/OFF slots */
+    heater_ctrl_t cur_test;
+    heater_ctrl_init(&cur_test, 1u, 1u, 300u, 100u, 1u, NULL, NULL, NULL);
+    heater_ctrl_update_rail(&cur_test, 1780u);
+    for (uint32_t i = 0u; i <= HANDLE_SETTLE_TICKS; ++i) {
+        (void)heater_ctrl_step_10ms(&cur_test, 200u, 1u, 1u);
+    }
+    assert(heater_ctrl_set_enable(&cur_test, 1u) == HEATER_CMD_OK);
+    (void)heater_ctrl_step_10ms(&cur_test, 200u, 1u, 1u); /* probe pulse */
+    assert(heater_ctrl_check_pulse_current(&cur_test, 2539u) == 0); /* ~6.0 A ON pulse */
+
+    int32_t prev_cur = 0;
+    for (uint32_t i = 0u; i < 25u; ++i) {
+        duty = heater_ctrl_step_10ms(&cur_test, 200u, 1u, 1u);
+        assert(duty > 0u);
+        assert(heater_ctrl_check_pulse_current(&cur_test, 2539u) == 0);
+        /* Simulate noisy OFF-slot Hall ADC (should NOT overwrite cur_ma with 0 or negative!) */
+        heater_ctrl_sample_current_slot5(&cur_test, (i & 1u) ? 2038u : 2055u, 0u);
+        assert(cur_test.cur_ma > 0);
+        assert(cur_test.cur_ma >= prev_cur);
+        prev_cur = cur_test.cur_ma;
+    }
+
     printf("test_heater: PASS\n");
     return 0;
 }
