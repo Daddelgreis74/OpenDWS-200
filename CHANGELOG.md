@@ -2,6 +2,11 @@
 
 All notable releases of **OpenDWS-200** (Firmware + **OpenDWS-200 Studio**).
 
+## [v1.2.7] — Reliable Station FW Detection & Smart Updater Gating
+- **Reliable `FW:` Version Detection on Connect (`pc-app/src/renderer.js`):** Added a `120 ms` USB-CDC settle delay before the initial `INFO` handshake, staggered `STAT` / `STREAM` commands (`60 ms` apart), and an automatic `1.2 s` one-shot `INFO` retry if the station has not responded yet.
+- **Firmware & App Update Comparison (`pc-app/src/protocol.js`, `pc-app/src/renderer.js`, `pc-app/src/index.html`):** Added `compareVersions(a, b)` to compare the connected station's firmware against the latest GitHub Release (`Up to date` vs. `Update available` in `EN/DE/FR`), dynamically color the `FW:` badge (`green` = current, `amber ↑` = update available), and disable/un-highlight both `Update App Now` and `Flash Firmware` when already up to date.
+- **Unit Tests (`pc-app/tests/protocol.test.js`):** Added `compareVersions` tests (`22/22` Studio tests passing).
+
 ## [v1.2.6] — Smooth PWM-Averaged Heater Current Telemetry
 - **Alias-Free Heater Current in Firmware (`src/heater.h`, `src/heater.c`):** Eliminated 100 Hz ON/OFF-slot aliasing on `cur_ma` by tracking resting zero-offset (`cur_zero_mv`) in OFF slots without overwriting live current, smoothing active pulse current (`pulse_cur_ma`), and computing PWM time-averaged current via a 100 Hz EMA (`cur_avg_ma`). All safety trips (`364 µs` short-circuit, overload counter, `cur_peak_ma`) remain raw and unfiltered.
 - **Calm Current & Wattage Filter in PC Studio (`pc-app/src/renderer.js`):** Added `smoothDisplayCurrentMa()` (EMA + `< 30 mA` deadband) for steady `A` and `W` readouts.
