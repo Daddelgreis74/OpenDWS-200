@@ -80,6 +80,8 @@ typedef struct {
     int32_t  err_prev1_dc;
     int32_t  err_prev2_dc;
     uint8_t  pid_primed;
+    int32_t  tip_prev_dc;
+    int32_t  tip_rate_dc_x16;
     uint8_t  duty_ticks;
     uint8_t  duty_pct;
     uint16_t active_target_c;

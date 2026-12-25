@@ -387,6 +387,41 @@ int main(void) {
         prev_cur = cur_test.cur_ma;
     }
 
+    /* 17. Predictive anti-overshoot braking on 2-node thermal-lag cartridge (25->100 C & 100->300 C) */
+    for (uint32_t scenario = 0u; scenario < 2u; ++scenario) {
+        double start_c = (scenario == 0u) ? 25.0 : 100.0;
+        uint16_t tgt_c = (scenario == 0u) ? 100u : 300u;
+        uint8_t in_stand = (scenario == 0u) ? 0u : 1u; /* scenario 0: boot preheat in stand; scenario 1: heating */
+        heater_ctrl_t ao_t;
+        heater_ctrl_init(&ao_t, 1u, in_stand, tgt_c, 100u, 1u, NULL, NULL, NULL);
+        heater_ctrl_update_rail(&ao_t, 1780u);
+        uint16_t start_raw = f245_dc_to_adc((int32_t)(start_c * 10.0));
+        for (uint32_t i = 0u; i < HANDLE_SETTLE_TICKS; ++i) {
+            (void)heater_ctrl_step_10ms(&ao_t, start_raw, 1u, in_stand);
+        }
+        if (scenario == 1u) {
+            assert(heater_ctrl_set_enable(&ao_t, 1u) == HEATER_CMD_OK);
+        }
+        (void)heater_ctrl_step_10ms(&ao_t, start_raw, 1u, in_stand); /* probe pulse */
+
+        double core = start_c;
+        double tip = start_c;
+        double peak = start_c;
+        for (uint32_t tick = 0u; tick < 1500u; ++tick) {
+            uint16_t raw = f245_dc_to_adc((int32_t)(tip * 10.0));
+            duty = heater_ctrl_step_10ms(&ao_t, raw, 1u, in_stand);
+            double heat_in = ((double)duty / 90.0) * 5.2;
+            double transfer = (core - tip) * 0.017;
+            double loss_tip = (tip - 25.0) * 0.00075;
+            double loss_core = (core - 25.0) * 0.0003;
+            core += heat_in - transfer * 1.4 - loss_core;
+            tip += transfer - loss_tip;
+            if (tip > peak) peak = tip;
+        }
+        assert(peak <= (double)tgt_c + 8.0);
+        assert(tip >= (double)tgt_c - 5.0 && tip <= (double)tgt_c + 5.0);
+    }
+
     printf("test_heater: PASS\n");
     return 0;
 }

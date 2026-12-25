@@ -11,6 +11,8 @@ static void reset_pid(heater_ctrl_t *c) {
     c->err_prev1_dc = 0;
     c->err_prev2_dc = 0;
     c->pid_primed = 0u;
+    c->tip_prev_dc = c->tip_deci_c;
+    c->tip_rate_dc_x16 = 0;
     c->runaway_cnt = 0u;
     c->runaway_ref_dc = 0;
 }
@@ -350,7 +352,7 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
         c->state = HEATER_HEATING;
     }
 
-    /* 10. Stock incremental PID + handle-specific duty ceiling */
+    /* 10. Predictive anti-overshoot incremental PID + handle-specific duty ceiling */
     uint8_t max_ticks;
     if (c->is_f245 != 0u) {
         max_ticks = (c->tip_deci_c < 1000) ? MAX_DUTY_F245_COLD : MAX_DUTY_F245_HOT;
@@ -363,15 +365,27 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
     if (c->pid_primed == 0u) {
         c->err_prev1_dc = err_dc;
         c->err_prev2_dc = err_dc;
+        c->tip_prev_dc = c->tip_deci_c;
+        c->tip_rate_dc_x16 = 0;
         c->pid_primed = 1u;
     }
 
-    if (err_dc > 500) {
-        /* > +50 C error: full permitted duty */
-        c->pid_out_ut = max_ut;
-    } else if (err_dc < -50) {
-        /* > +5 C overshoot: hard cut off */
+    /* Track rising tip heating rate (deci-C per 10 ms * 16) to compensate core->TC thermal lag */
+    int32_t inst_rate_x16 = (c->tip_deci_c - c->tip_prev_dc) * 16;
+    c->tip_rate_dc_x16 = (c->tip_rate_dc_x16 * 7 + inst_rate_x16) / 8;
+    c->tip_prev_dc = c->tip_deci_c;
+
+    int32_t lead_ticks = (c->is_f245 != 0u) ? 45 : 35;
+    int32_t lead_dc = (c->tip_rate_dc_x16 > 0) ? ((c->tip_rate_dc_x16 * lead_ticks) / 16) : 0;
+    int32_t pred_err_dc = err_dc - lead_dc;
+    uint8_t fast_rising = (c->tip_rate_dc_x16 >= 16) ? 1u : 0u; /* >= 10 C/s */
+
+    if (err_dc < -15 || (fast_rising != 0u && pred_err_dc < 0)) {
+        /* +1.5 C overshoot or rising momentum already reaches target: cut power early */
         c->pid_out_ut = 0;
+    } else if (pred_err_dc > 600) {
+        /* Far from target even with thermal momentum: full permitted duty */
+        c->pid_out_ut = max_ut;
     } else {
         int32_t kp_m;
         int32_t ki_m;
@@ -379,7 +393,7 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
         if (c->is_f245 != 0u) {
             if (c->low_load_flag == 0u) {
                 kp_m = 2280;
-                ki_m = 920;
+                ki_m = 90;
                 kd_m = 280;
             } else {
                 kp_m = 2480;
@@ -400,12 +414,24 @@ uint8_t heater_ctrl_step_10ms(heater_ctrl_t *c, uint16_t tip_raw, uint8_t pb6_ra
             }
         }
 
+        /* Taper duty ceiling ONLY while rising fast (never limits recovery power under load) */
+        int32_t cap_ut = max_ut;
+        if (fast_rising != 0u && pred_err_dc < 600) {
+            int32_t min_ticks = (c->is_f245 != 0u) ? 18 : 8;
+            int32_t frac = (pred_err_dc > 0) ? pred_err_dc : 0;
+            int32_t cap_ticks = ((int32_t)max_ticks * (180 + frac)) / (180 + 600);
+            if (cap_ticks < min_ticks) cap_ticks = min_ticks;
+            if (cap_ticks > (int32_t)max_ticks) cap_ticks = (int32_t)max_ticks;
+            cap_ut = cap_ticks * 10000;
+        }
+
         int32_t d1 = err_dc - c->err_prev1_dc;
         int32_t d2 = err_dc - 2 * c->err_prev1_dc + c->err_prev2_dc;
-        int32_t delta_ut = kp_m * d1 + ki_m * err_dc + kd_m * d2;
+        int32_t i_err = (fast_rising != 0u) ? pred_err_dc : err_dc;
+        int32_t delta_ut = kp_m * d1 + ki_m * i_err + kd_m * d2;
         c->pid_out_ut += delta_ut;
         if (c->pid_out_ut < 0) c->pid_out_ut = 0;
-        if (c->pid_out_ut > max_ut) c->pid_out_ut = max_ut;
+        if (c->pid_out_ut > cap_ut) c->pid_out_ut = cap_ut;
     }
 
     c->err_prev2_dc = c->err_prev1_dc;

@@ -2,6 +2,11 @@
 
 All notable releases of **OpenDWS-200** (Firmware + **OpenDWS-200 Studio**).
 
+## [v1.2.8] — Predictive Anti-Overshoot Heater Control & Silent 1-Click Studio Updates
+- **Predictive Anti-Overshoot Braking (`src/heater.h`, `src/heater.c`):** Eliminated `+34..+50 °C` heat-up overshoots (measured on real `F245` hardware across `25→100 °C`, `100→250 °C`, `100→300 °C`, and `100→350 °C`) by tracking the rising tip heating rate (`tip_rate_dc_x16`), predicting thermal-lag momentum (`0.45 s` lead on `F245` / `0.35 s` on `F210`), lowering `F245` integral gain (`ki_m: 920 → 90`) to stop windup, tapering duty only while rising rapidly (never limiting recovery power under soldering load), and cutting early at `+1.5 °C` overshoot.
+- **Anti-Overshoot Regression Test (`tests/test_heater.c`):** Added `#17` verifying a 2-node thermal-lag cartridge model stays within `+8 °C` peak overshoot and settles within `±5 °C` for `25→100 °C` and `100→300 °C`.
+- **Silent 1-Click NSIS Studio Updates (`pc-app/src/updater_helpers.js`, `pc-app/src/main.js`):** Clicking `Update App Now` in an installed Studio version now launches NSIS silently (`--updated /S --force-run`) with zero wizard clicks and automatically relaunches the updated app (Portable `.exe` launches directly).
+
 ## [v1.2.7] — Reliable Station FW Detection & Smart Updater Gating
 - **Reliable `FW:` Version Detection on Connect (`pc-app/src/renderer.js`):** Added a `120 ms` USB-CDC settle delay before the initial `INFO` handshake, staggered `STAT` / `STREAM` commands (`60 ms` apart), and an automatic `1.2 s` one-shot `INFO` retry if the station has not responded yet.
 - **Firmware & App Update Comparison (`pc-app/src/protocol.js`, `pc-app/src/renderer.js`, `pc-app/src/index.html`):** Added `compareVersions(a, b)` to compare the connected station's firmware against the latest GitHub Release (`Up to date` vs. `Update available` in `EN/DE/FR`), dynamically color the `FW:` badge (`green` = current, `amber ↑` = update available), and disable/un-highlight both `Update App Now` and `Flash Firmware` when already up to date.
