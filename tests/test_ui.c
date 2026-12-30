@@ -264,6 +264,23 @@ int main(void) {
     }
     assert(ui_temp_filter_step(&tf, 2520, 0u, 0u) == 252);
 
+    /* Verify themed boot splash screen renders full frame with accent pixels */
+    ui_draw_boot_splash((uint8_t)UI_THEME_AURORA, (uint8_t)UI_LANG_DE, 1u);
+    ui_draw_boot_progress((uint8_t)UI_THEME_AURORA, 100u);
+    uint32_t splash_non_black = 0u;
+    uint32_t splash_accent = 0u;
+    for (uint16_t y = 0u; y < LCD_HEIGHT; ++y) {
+        for (uint16_t x = 0u; x < LCD_WIDTH; ++x) {
+            uint16_t px = host_display_pixel(x, y);
+            if (px != 0u) splash_non_black++;
+            uint8_t g = (uint8_t)((px >> 5) & 0x3Fu);
+            uint8_t b = (uint8_t)(px & 0x1Fu);
+            if (g > 35u || b > 20u) splash_accent++;
+        }
+    }
+    assert(splash_non_black == (uint32_t)LCD_WIDTH * (uint32_t)LCD_HEIGHT);
+    assert(splash_accent > 1000u);
+
     printf("test_ui: PASS\n");
     return 0;
 }

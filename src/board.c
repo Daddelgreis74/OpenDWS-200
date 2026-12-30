@@ -202,10 +202,10 @@ void board_init(void) {
     TMR_CM2(TMR3_BASE) = 0x6868u; /* CH3 & CH4: PWM1 mode + preload enable */
     TMR_CCTRL(TMR3_BASE) = (1u << 8) | (1u << 12); /* Enable CH3 & CH4 output */
     TMR_C3DT(TMR3_BASE) = 0u;
-    TMR_C4DT(TMR3_BASE) = 800u;
+    TMR_C4DT(TMR3_BASE) = 0u;
     TMR_SWEVT(TMR3_BASE) = 1u;
     TMR_CTRL1(TMR3_BASE) = (1u << 7) | (1u << 0); /* PRBEN | TMREN */
-    g_backlight_pct = 80u;
+    g_backlight_pct = 0u;
 
     /* SysTick: 1 kHz, lower priority than TMR1/TMR2 control loops */
     REG8(0xE000ED23u) = 0x40u;

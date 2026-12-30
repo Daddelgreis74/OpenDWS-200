@@ -390,7 +390,6 @@ int main(void) {
     (void)heater_set_auto_off(app.settings.auto_off_min);
 
     display_init();
-    board_set_backlight(app.settings.backlight_pct);
 
     usb_cdc_init();
 
@@ -420,7 +419,26 @@ int main(void) {
     /* Start TMR1 (1 ms blanking/PID) and TMR2 (91 us pulse/OC) */
     heater_hw_start();
 
+    heater_get_status(&app.hst);
+    ui_draw_boot_splash(app.settings.ui_theme, app.settings.ui_lang, app.hst.is_f245);
+    board_set_backlight(app.settings.backlight_pct);
     app_beep(&app, 60u);
+
+    uint32_t splash_start = board_ticks_ms();
+    uint8_t last_pct = 10u;
+    while ((uint32_t)(board_ticks_ms() - splash_start) < 650u) {
+        board_wdt_feed();
+        uint32_t now_boot = board_ticks_ms();
+        board_buzzer_tick(now_boot);
+        usb_cdc_poll();
+        uint8_t pct = (uint8_t)(10u + (((now_boot - splash_start) * 90u) / 650u));
+        if (pct > 100u) pct = 100u;
+        if (pct >= last_pct + 15u || pct == 100u) {
+            last_pct = pct;
+            ui_draw_boot_progress(app.settings.ui_theme, pct);
+        }
+    }
+    ui_draw_boot_progress(app.settings.ui_theme, 100u);
 
     uint16_t tip_raw = 0u;
     uint16_t cur_raw = 2048u;

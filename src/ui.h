@@ -41,5 +41,7 @@ int16_t ui_temp_filter_step(
     uint8_t settled_mode
 );
 
+void ui_draw_boot_splash(uint8_t theme_id, uint8_t lang, uint8_t is_f245);
+void ui_draw_boot_progress(uint8_t theme_id, uint8_t pct);
 void ui_draw_static(void);
 void ui_draw_dynamic(const sensor_snapshot_t *snap, const input_state_t *inp, const ui_status_t *st);

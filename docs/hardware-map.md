@@ -31,7 +31,7 @@ All registers, clock dividers, and pin assignments were verified against the off
 | `PA2` | **Heater (`TMR1`/`TMR2`)** | Output Push-Pull (boots `LOW`) | Always starts in safe `STANDBY` (`LOW`); pulsed `10 ms` control via `TMR1` (blanking) + `TMR2` (`91 µs`, see [phase2-control-analysis.md](phase2-control-analysis.md)) |
 | `PB1` | Soft-Power Latch | Output Push-Pull `HIGH` | Keeps power rail latched on; pulled `LOW` via `PB0` power-off sequence |
 | `PB12` | Display `CS` | Output Push-Pull (`HIGH` idle) | ST7789V Chip Select |
-| `PB13` | Display `SCK` | AF Push-Pull 50 MHz | `SPI2_SCK` (Mode 3, `18 MHz`) |
+| `PB13` | Display `SCK` | AF Push-Pull 50 MHz | `SPI2_SCK` (Mode 3, `9 MHz`, within ST7789V `15.15 MHz` spec) |
 | `PB14` | Display `MISO` | Input Floating | `SPI2_MISO` |
 | `PB15` | Display `MOSI` | AF Push-Pull 50 MHz | `SPI2_MOSI` |
 | `PC6` | Display `DC` | Output Push-Pull | `LOW` = Command, `HIGH` = Data |
@@ -57,7 +57,7 @@ All registers, clock dividers, and pin assignments were verified against the off
 
 ## 4. ST7789V Display (`320 × 240`, RGB565)
 
-- SPI Mode 3 (`CLKPOL=1, CLKPHA=1`), 8-bit MSB-first, `18 MHz` (`APB1 / 4`).
+- SPI Mode 3 (`CLKPOL=1, CLKPHA=1`), 8-bit MSB-first, `9 MHz` (`APB1 / 8`, within ST7789V `15.15 MHz` spec).
 - `MADCTL (0x36) = 0xA0`, `COLMOD (0x3A) = 0x05`, inversion off (`0x21` off), X/Y offset `0, 0`.
 
 ## 5. USB & IOMUX Notes (`AT32F415`)

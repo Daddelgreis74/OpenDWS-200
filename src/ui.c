@@ -1247,6 +1247,45 @@ static void ui_draw_main_pro_dynamic(
     draw_bottom_buttons(p, inp, btn_lbl, non_settle ? 0u : 0xFFu, p->red, p->red_bg);
 }
 
+void ui_draw_boot_progress(uint8_t theme_id, uint8_t pct) {
+    if (theme_id >= (uint8_t)UI_THEME_COUNT) theme_id = 0u;
+    if (pct > 100u) pct = 100u;
+    const ui_palette_t *p = &g_palettes[theme_id];
+    gfx_draw_power_bar(
+        56u, 180u, 208u, 12u, pct, 16u,
+        p->cyan, p->cyan, p->emerald, p->emerald,
+        p->well, p->dim_seg, p->border, p->card
+    );
+}
+
+void ui_draw_boot_splash(uint8_t theme_id, uint8_t lang, uint8_t is_f245) {
+    if (theme_id >= (uint8_t)UI_THEME_COUNT) theme_id = 0u;
+    const ui_palette_t *p = &g_palettes[theme_id];
+    g_rendered_screen_mode = 0xFFu;
+
+    gfx_fill_rect(0u, 0u, LCD_WIDTH, LCD_HEIGHT, p->bg);
+    gfx_draw_round_rect(24u, 30u, 272u, 178u, 14u, p->card, p->border, p->bg, 1u);
+    gfx_fill_rect(48u, 38u, 224u, 3u, p->cyan);
+    gfx_draw_icon(144u, 52u, ICON_BOLT_32, p->cyan, p->card);
+    gfx_draw_text_box(32u, 92u, 256u, 28u, "OpenDWS-200", p->text, p->card, FONT_ID_TITLE, GFX_ALIGN_CENTER);
+    gfx_draw_text_box(
+        32u, 122u, 256u, 18u,
+        "OPEN FIRMWARE  " OPENDWS_VERSION_STR,
+        p->cyan, p->card, FONT_ID_UI, GFX_ALIGN_CENTER
+    );
+    gfx_draw_pill(
+        96u, 146u, 128u, 22u, 11u, ICON_IRON_12,
+        is_f245 ? "DWS-200 F245" : "DWS-200 F210",
+        p->text, p->card2, p->border, p->card, FONT_ID_TINY
+    );
+    ui_draw_boot_progress(theme_id, 10u);
+    gfx_draw_text_box(
+        0u, 216u, LCD_WIDTH, 16u,
+        tr(lang, "INITIALIZING SENSORS...", "SENSORIK WIRD INITIALISIERT..."),
+        p->muted, p->bg, FONT_ID_TINY, GFX_ALIGN_CENTER
+    );
+}
+
 void ui_draw_dynamic(const sensor_snapshot_t *snap, const input_state_t *inp, const ui_status_t *st) {
     if (snap == NULL || inp == NULL || st == NULL) return;
 

@@ -2,6 +2,11 @@
 
 All notable releases of **OpenDWS-200** (Firmware + **OpenDWS-200 Studio**).
 
+## [v1.2.9] — Reliable ST7789V Display Startup & OpenDWS-200 Boot Splash Screen
+- **ST7789V & SPI2 Power-On Reliability (`src/display.c`, `docs/hardware-map.md`):** Fixed intermittent black-and-white/diagonal-line cold-boot display corruption by lowering `SPI2` from `18 MHz` (`APB1 / 4`, above the ST7789V `15.15 MHz` write limit) to `9 MHz` (`APB1 / 8`), adding a clean `SPI2` peripheral reset (`CRM_APB1RST`), pre-driving `CS`/`DC`/`RST` `HIGH` before enabling GPIO outputs (eliminating LOW boot glitches), draining `RDBF`/`ROERR` after command bytes with `~85 ns` `CS`/`DC` setup/hold/idle delays, keeping `CS` active across command + parameter frames, and performing a full `50 ms` rail settle → `25 ms` HW reset → `SWRESET (0x01)` → `SLPOUT (0x11)` → `IDMOFF`/`NORON`/`INVOFF`/`MADCTL`/`COLMOD` → black GRAM clear → `DISPON (0x29)` sequence.
+- **Glitch-Free Backlight Startup (`src/board.c`, `src/main.c`):** Backlight now starts at `0%` in `board_init()` and turns on only after the ST7789V is initialized and the first clean frame is drawn.
+- **Themed `OpenDWS-200` Boot Splash Screen (`src/ui.h`, `src/ui.c`, `src/main.c`, `tests/test_ui.c`):** Added a centered, theme-aware and bilingual (`EN`/`DE`) `OpenDWS-200` startup card with version label, handle badge (`F245`/`F210`), and live progress bar (~650 ms sensor-settling window). Added boot splash pixel verification in `tests/test_ui.c`.
+
 ## [v1.2.8] — Predictive Anti-Overshoot Heater Control & Silent 1-Click Studio Updates
 - **Predictive Anti-Overshoot Braking (`src/heater.h`, `src/heater.c`):** Eliminated `+34..+50 °C` heat-up overshoots (measured on real `F245` hardware across `25→100 °C`, `100→250 °C`, `100→300 °C`, and `100→350 °C`) by tracking the rising tip heating rate (`tip_rate_dc_x16`), predicting thermal-lag momentum (`0.45 s` lead on `F245` / `0.35 s` on `F210`), lowering `F245` integral gain (`ki_m: 920 → 90`) to stop windup, tapering duty only while rising rapidly (never limiting recovery power under soldering load), and cutting early at `+1.5 °C` overshoot.
 - **Anti-Overshoot Regression Test (`tests/test_heater.c`):** Added `#17` verifying a 2-node thermal-lag cartridge model stays within `+8 °C` peak overshoot and settles within `±5 °C` for `25→100 °C` and `100→300 °C`.
