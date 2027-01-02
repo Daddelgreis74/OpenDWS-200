@@ -13,6 +13,12 @@ contextBridge.exposeInMainWorld('opendws', {
     ipcRenderer.on('serial:selected-port', listener);
     return () => ipcRenderer.removeListener('serial:selected-port', listener);
   },
+  onAppUpdateProgress(handler) {
+    if (typeof handler !== 'function') return () => {};
+    const listener = (_event, payload) => handler(payload);
+    ipcRenderer.on('app:update-progress', listener);
+    return () => ipcRenderer.removeListener('app:update-progress', listener);
+  },
   listSerialPorts() {
     return ipcRenderer.invoke('serial:list-ports');
   },

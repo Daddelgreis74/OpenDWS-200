@@ -10,6 +10,7 @@
   const STORAGE_AUTO_CONNECT = 'opendws.autoConnect';
   const STORAGE_PREFERRED_PORT = 'opendws.preferredComPort';
   const STORAGE_PRESETS = 'opendws.presets';
+  const STORAGE_LAST_FW = 'opendws_last_known_fw';
   const DEFAULT_PRESETS = [200, 300, 350];
 
   function clampPresetTemp(v, fallback) {
@@ -51,7 +52,7 @@
     samples: [],
     lastStat: null,
     lastInfo: null,
-    lastKnownFw: '',
+    lastKnownFw: localStorage.getItem(STORAGE_LAST_FW) || '',
     logging: false,
     logStartMs: 0,
     logRows: [],
@@ -202,6 +203,9 @@
     btnDownloadFlash: document.getElementById('btnDownloadFlash'),
     btnDownloadBin: document.getElementById('btnDownloadBin'),
     appUpdateInfo: document.getElementById('appUpdateInfo'),
+    appUpdateProgressWrap: document.getElementById('appUpdateProgressWrap'),
+    appUpdateProgressFill: document.getElementById('appUpdateProgressFill'),
+    appUpdateProgressText: document.getElementById('appUpdateProgressText'),
     btnUpdateApp: document.getElementById('btnUpdateApp'),
     linkGithubRelease: document.getElementById('linkGithubRelease'),
     localBinInfo: document.getElementById('localBinInfo'),
@@ -465,6 +469,9 @@
     state.lastInfo = info;
     if (info && info.fw) {
       state.lastKnownFw = info.fw;
+      try {
+        localStorage.setItem(STORAGE_LAST_FW, info.fw);
+      } catch {}
     }
     const portSuffix = state.activeComPort ? ` · ${state.activeComPort}` : '';
     el.mcuLabel.textContent = t('top.connected_info', { mcu: info.mcu, clk: info.clk, port: portSuffix });
@@ -1221,6 +1228,7 @@
     const appAsset = pickAppAssetForCurrentMode(rel);
 
     const appUpdateAvail = Boolean(rel && rel.appUpdateAvailable && appAsset);
+    const appUpToDate = Boolean(rel && !rel.appUpdateAvailable);
     const curVer = (rel && rel.currentAppVersion) || (state.appInfo && state.appInfo.version) || '---';
 
     const stationFw = (state.lastInfo && state.lastInfo.fw) || state.lastKnownFw || '';
@@ -1231,18 +1239,24 @@
     if (el.btnUpdateApp) {
       el.btnUpdateApp.disabled = !appUpdateAvail;
       el.btnUpdateApp.classList.toggle('btn-ok', appUpdateAvail);
+      el.btnUpdateApp.classList.toggle('btn-uptodate', appUpToDate);
+      el.btnUpdateApp.textContent = appUpToDate ? t('updater.app_btn_uptodate') : t('updater.app_btn_update');
     }
     if (el.btnDownloadFlash) {
       const canFlash = hasBl && hasBin && !fwUpToDate;
       el.btnDownloadFlash.disabled = !canFlash;
       el.btnDownloadFlash.classList.toggle('btn-primary', canFlash && fwUpdateAvail);
+      el.btnDownloadFlash.classList.toggle('btn-uptodate', fwUpToDate);
+      el.btnDownloadFlash.textContent = fwUpToDate ? t('updater.fw_btn_uptodate') : t('updater.btn_flash');
     }
     if (el.btnDownloadBin) {
-      el.btnDownloadBin.disabled = !hasBin;
+      el.btnDownloadBin.disabled = !hasBin || fwUpToDate;
     }
     el.btnFlashLocalBin.disabled = !(hasBl && state.localBin && state.localBin.path);
 
     if (el.appUpdateInfo && rel) {
+      el.appUpdateInfo.classList.toggle('updater-meta-ok', appUpToDate);
+      el.appUpdateInfo.classList.toggle('updater-meta-warn', Boolean(rel.appUpdateAvailable));
       if (rel.appUpdateAvailable && appAsset) {
         el.appUpdateInfo.textContent = t('updater.app_available', {
           cur: curVer,
@@ -1257,6 +1271,8 @@
     }
 
     if (el.githubReleaseInfo && rel) {
+      el.githubReleaseInfo.classList.toggle('updater-meta-ok', fwUpToDate);
+      el.githubReleaseInfo.classList.toggle('updater-meta-warn', fwUpdateAvail);
       if (rel.binAsset) {
         if (fwUpToDate) {
           el.githubReleaseInfo.textContent = t('updater.fw_uptodate', { cur: stationFw, tag: rel.tag });
@@ -1392,6 +1408,10 @@
         driveLetter: state.bootloader.driveLetter,
         token: el.inputGhToken.value.trim(),
       });
+      state.lastKnownFw = state.githubRelease.tag;
+      try {
+        localStorage.setItem(STORAGE_LAST_FW, state.githubRelease.tag);
+      } catch {}
       setToast(t('toast.fw_flashed', {
         bytes: res.bytesWritten,
         verified: res.verified ? ', SHA-256 OK' : '',
@@ -1425,11 +1445,36 @@
     });
   }
 
+  if (window.opendws && typeof window.opendws.onAppUpdateProgress === 'function') {
+    window.opendws.onAppUpdateProgress((p) => {
+      if (!p || !el.appUpdateProgressWrap || !el.appUpdateProgressFill || !el.appUpdateProgressText) return;
+      el.appUpdateProgressWrap.classList.remove('hidden');
+      const pct = Math.max(0, Math.min(100, Number(p.percent) || 0));
+      el.appUpdateProgressFill.style.width = `${pct}%`;
+      if (p.phase === 'installing') {
+        el.appUpdateProgressText.textContent = t('updater.progress_installing');
+      } else {
+        const curMb = ((Number(p.receivedBytes) || 0) / (1024 * 1024)).toFixed(1);
+        const totalMb = ((Number(p.totalBytes) || 0) / (1024 * 1024)).toFixed(1);
+        el.appUpdateProgressText.textContent = t('updater.progress_dl', { pct, cur: curMb, total: totalMb });
+      }
+    });
+  }
+
   if (el.btnUpdateApp) {
     el.btnUpdateApp.addEventListener('click', async () => {
       const asset = pickAppAssetForCurrentMode(state.githubRelease);
-      if (!asset) return;
+      if (!state.githubRelease || !state.githubRelease.appUpdateAvailable || !asset) return;
       el.btnUpdateApp.disabled = true;
+      if (el.appUpdateProgressWrap && el.appUpdateProgressFill && el.appUpdateProgressText) {
+        el.appUpdateProgressWrap.classList.remove('hidden');
+        el.appUpdateProgressFill.style.width = '0%';
+        el.appUpdateProgressText.textContent = t('updater.progress_dl', {
+          pct: 0,
+          cur: '0.0',
+          total: (asset.size / (1024 * 1024)).toFixed(1),
+        });
+      }
       if (el.appUpdateInfo) {
         el.appUpdateInfo.textContent = t('updater.app_downloading', { name: asset.name });
       }
@@ -1437,11 +1482,22 @@
       try {
         const res = await window.opendws.downloadAndInstallApp({
           asset,
+          tag: state.githubRelease.tag,
           isPortable: Boolean(state.appInfo && state.appInfo.isPortable),
           token: el.inputGhToken.value.trim(),
+          labels: {
+            title: t('updater.win_title'),
+            waiting: t('updater.win_waiting'),
+            installing: t('updater.win_installing'),
+            restarting: t('updater.win_restarting'),
+            failed: t('updater.win_failed'),
+          },
         });
         setToast(t('toast.app_started', { path: res.destPath }));
       } catch (err) {
+        if (el.appUpdateProgressWrap) {
+          el.appUpdateProgressWrap.classList.add('hidden');
+        }
         if (el.appUpdateInfo) {
           el.appUpdateInfo.textContent = t('toast.app_err', { msg: err.message });
         }

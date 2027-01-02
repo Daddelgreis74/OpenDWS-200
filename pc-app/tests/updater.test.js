@@ -8,6 +8,8 @@ const {
   isValidPeBuffer,
   pickReleaseInfo,
   buildAppUpdateSpawnArgs,
+  escapePsSingleQuoted,
+  buildSilentInstallHelperScript,
 } = require('../src/updater_helpers');
 
 test('parseSemver and compareSemver handle tags and prereleases', () => {
@@ -79,4 +81,24 @@ test('pickReleaseInfo extracts firmware .bin and studio .exe assets without requ
 test('buildAppUpdateSpawnArgs returns silent NSIS flags for Setup and empty args for Portable', () => {
   assert.deepEqual(buildAppUpdateSpawnArgs(false), ['--updated', '/S', '--force-run']);
   assert.deepEqual(buildAppUpdateSpawnArgs(true), []);
+});
+
+test('buildSilentInstallHelperScript builds safe WinForms progress script with escaped quotes', () => {
+  assert.equal(escapePsSingleQuoted("C:\\Users\\O'Brien\\setup.exe"), "C:\\Users\\O''Brien\\setup.exe");
+  const script = buildSilentInstallHelperScript({
+    installerPath: "C:\\Users\\O'Brien\\OpenDWS-200-Studio-Setup-v1.2.10.exe",
+    spawnArgs: ['--updated', '/S', '--force-run'],
+    parentPid: 12345,
+    title: 'OpenDWS-200 Studio Update',
+    statusWaiting: 'Closing OpenDWS-200 Studio...',
+    statusInstalling: 'Installing update silently...',
+    statusRestarting: 'Update complete — restarting Studio...',
+    statusFailed: 'Failed ({code})',
+  });
+  assert.ok(script.includes("C:\\Users\\O''Brien\\OpenDWS-200-Studio-Setup-v1.2.10.exe"));
+  assert.ok(script.includes("'--updated', '/S', '--force-run'"));
+  assert.ok(script.includes('$parentPid = 12345'));
+  assert.ok(script.includes('System.Windows.Forms.Form'));
+  assert.ok(script.includes('Installing update silently...'));
+  assert.ok(script.includes('Remove-Item -LiteralPath $PSCommandPath'));
 });

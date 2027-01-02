@@ -11,6 +11,7 @@ const {
   isValidPeBuffer,
   pickReleaseInfo,
   buildAppUpdateSpawnArgs,
+  buildSilentInstallHelperScript,
 } = require('./updater_helpers');
 const serialPorts = require('./serial_ports');
 
@@ -86,7 +87,43 @@ async function httpFetch(url, options = {}) {
   return fetch(url, options);
 }
 
-async function downloadGithubAssetBuffer(asset, token) {
+async function readResponseBufferWithProgress(resp, fallbackTotal, onProgress) {
+  const totalBytes = Number(resp.headers.get('content-length')) || Number(fallbackTotal || 0);
+  if (typeof onProgress !== 'function' || !resp.body || typeof resp.body.getReader !== 'function') {
+    const buf = Buffer.from(await resp.arrayBuffer());
+    if (typeof onProgress === 'function') {
+      onProgress({ receivedBytes: buf.length, totalBytes: totalBytes || buf.length, percent: 100 });
+    }
+    return buf;
+  }
+
+  const reader = resp.body.getReader();
+  const chunks = [];
+  let receivedBytes = 0;
+  let lastEmitMs = 0;
+  onProgress({ receivedBytes: 0, totalBytes, percent: 0 });
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value && value.byteLength > 0) {
+      chunks.push(Buffer.from(value));
+      receivedBytes += value.byteLength;
+      const now = Date.now();
+      if (now - lastEmitMs >= 80) {
+        lastEmitMs = now;
+        const pct = totalBytes > 0 ? Math.min(99, Math.round((receivedBytes * 100) / totalBytes)) : 0;
+        onProgress({ receivedBytes, totalBytes, percent: pct });
+      }
+    }
+  }
+
+  const buf = Buffer.concat(chunks, receivedBytes);
+  onProgress({ receivedBytes: buf.length, totalBytes: totalBytes || buf.length, percent: 100 });
+  return buf;
+}
+
+async function downloadGithubAssetBuffer(asset, token, onProgress) {
   const trimmedToken = String(token || '').trim();
   if (!trimmedToken && asset && asset.browserDownloadUrl) {
     const resp = await httpFetch(asset.browserDownloadUrl, {
@@ -98,7 +135,7 @@ async function downloadGithubAssetBuffer(asset, token) {
     if (!resp.ok) {
       throw new Error(`Download fehlgeschlagen (HTTP ${resp.status}).`);
     }
-    return Buffer.from(await resp.arrayBuffer());
+    return readResponseBufferWithProgress(resp, asset.size, onProgress);
   }
 
   if (!asset || !asset.url) {
@@ -124,13 +161,13 @@ async function downloadGithubAssetBuffer(asset, token) {
     if (!cdnResp.ok) {
       throw new Error(`CDN-Download fehlgeschlagen (HTTP ${cdnResp.status}).`);
     }
-    return Buffer.from(await cdnResp.arrayBuffer());
+    return readResponseBufferWithProgress(cdnResp, asset.size, onProgress);
   }
 
   if (!resp.ok) {
     throw new Error(`Download fehlgeschlagen (HTTP ${resp.status}).`);
   }
-  return Buffer.from(await resp.arrayBuffer());
+  return readResponseBufferWithProgress(resp, asset.size, onProgress);
 }
 
 async function writeFileFlushed(destPath, buf) {
@@ -459,11 +496,24 @@ app.whenReady().then(() => {
     return { canceled: false, path: res.filePath, bytesWritten: buf.length, sha256 };
   });
 
-  ipcMain.handle('app:download-and-install', async (_event, { asset, isPortable, token }) => {
+  ipcMain.handle('app:download-and-install', async (_event, { asset, tag, isPortable, token, labels }) => {
     if (!asset || !asset.name) {
       throw new Error('Kein passendes App-Update-Asset im Release gefunden.');
     }
-    const buf = await downloadGithubAssetBuffer(asset, token);
+    const currentVersion = app.getVersion();
+    if (tag && compareSemver(tag, currentVersion) <= 0) {
+      throw new Error(`Already up to date (v${currentVersion}).`);
+    }
+
+    const sendProgress = (payload) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('app:update-progress', payload);
+      }
+    };
+
+    const buf = await downloadGithubAssetBuffer(asset, token, (p) => {
+      sendProgress({ phase: 'download', ...p });
+    });
     if (!isValidPeBuffer(buf)) {
       throw new Error('Heruntergeladene Update-Datei ist keine gültige Windows-.exe.');
     }
@@ -480,16 +530,52 @@ app.whenReady().then(() => {
       await fs.promises.writeFile(destPath, buf);
     }
 
-    const spawnArgs = buildAppUpdateSpawnArgs(Boolean(isPortable));
-    const child = spawn(destPath, spawnArgs, {
-      detached: true,
-      stdio: 'ignore',
+    sendProgress({
+      phase: 'installing',
+      percent: 100,
+      receivedBytes: buf.length,
+      totalBytes: buf.length,
     });
-    child.unref();
+
+    const spawnArgs = buildAppUpdateSpawnArgs(Boolean(isPortable));
+    if (!isPortable && process.platform === 'win32') {
+      try {
+        const helperScript = buildSilentInstallHelperScript({
+          installerPath: destPath,
+          spawnArgs,
+          parentPid: process.pid,
+          title: (labels && labels.title) || 'OpenDWS-200 Studio Update',
+          statusWaiting: (labels && labels.waiting) || 'Closing OpenDWS-200 Studio...',
+          statusInstalling: (labels && labels.installing) || 'Installing update silently in background...',
+          statusRestarting: (labels && labels.restarting) || 'Update complete — restarting Studio...',
+          statusFailed: (labels && labels.failed) || 'Silent installation failed (Exit Code {code}).',
+        });
+        const helperPath = path.join(app.getPath('temp'), 'opendws-updater-progress.ps1');
+        await fs.promises.writeFile(helperPath, `\uFEFF${helperScript}`, 'utf8');
+        const helperChild = spawn(
+          'powershell.exe',
+          ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', helperPath],
+          { detached: true, stdio: 'ignore', windowsHide: true }
+        );
+        helperChild.unref();
+      } catch {
+        const fallbackChild = spawn(destPath, spawnArgs, {
+          detached: true,
+          stdio: 'ignore',
+        });
+        fallbackChild.unref();
+      }
+    } else {
+      const child = spawn(destPath, spawnArgs, {
+        detached: true,
+        stdio: 'ignore',
+      });
+      child.unref();
+    }
 
     setTimeout(() => {
       app.quit();
-    }, 400);
+    }, 350);
 
     return { ok: true, destPath, bytesWritten: buf.length };
   });

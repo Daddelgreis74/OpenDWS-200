@@ -778,3 +778,46 @@ html, body {
   flex-direction: column;
   gap: 8px;
 }
+
+.updater-meta-ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.updater-meta-warn {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.btn-uptodate:disabled {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: var(--ok);
+  opacity: 0.9;
+}
+
+.updater-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.updater-progress-track {
+  height: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.updater-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan), var(--ok));
+  transition: width 0.12s ease;
+}
+
+.updater-progress-text {
+  font-size: 11px;
+  color: var(--cyan);
+  text-align: right;
+}
